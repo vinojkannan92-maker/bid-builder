@@ -41,7 +41,18 @@ Users see their usage in the top bar and on the **Usage** page. Admins also see 
 
 For cost reporting on Anthropic's side, give this app its own workspace and API key in the Claude Console.
 
-## Quick start (local demo, no Okta, no API key)
+## Quick start with Docker (demo, no Okta, no API key)
+
+```bash
+git clone https://github.com/vinojkannan92-maker/bid-builder.git && cd bid-builder
+printf 'SESSION_SECRET=%s\nAUTH_MODE=dev\nCLAUDE_MOCK=true\nCLAUDE_ACCESS_MODE=all\nADMIN_EMAILS=laura.bennett@northwind.example\n' "$(openssl rand -hex 32)" > .env
+docker compose up -d
+docker compose exec app npm run seed
+```
+
+Open http://localhost:3000 and pick a person. Laura Bennett is the admin.
+
+## Quick start without Docker (local demo, no Okta, no API key)
 
 ```bash
 git clone https://github.com/<owner>/bid-builder.git
@@ -109,14 +120,35 @@ People are matched to the org chart by **email**, so enter each person's work em
 
 ### 3. Run it
 
-With Docker:
+**With Docker (recommended).** No Node.js, packages or versions to install: everything is inside the image.
 
 ```bash
-docker compose up -d --build
-docker compose exec app npm run seed   # optional sample data
+git clone https://github.com/vinojkannan92-maker/bid-builder.git
+cd bid-builder
+cp .env.example .env        # then fill in the API key, session secret and Okta settings
+docker compose up -d        # pulls the prebuilt image and starts it on port 3000
+docker compose exec app npm run seed   # optional: load the sample company
 ```
 
-Or with Node 20+:
+Useful commands:
+
+```bash
+docker compose logs -f      # see what the app is doing
+docker compose pull && docker compose up -d   # update to the latest version
+docker compose down         # stop (your data stays in the bidbuilder-data volume)
+```
+
+Without the repo at all, one command is enough:
+
+```bash
+docker run -d --name bid-builder -p 3000:3000 --env-file .env -v bidbuilder-data:/app/data ghcr.io/vinojkannan92-maker/bid-builder:latest
+```
+
+The image is built and published automatically by GitHub Actions on every push to `main` (see `.github/workflows/docker.yml`), for both Intel/AMD and ARM servers. To build it yourself instead: `docker compose up -d --build`.
+
+Back up the `bidbuilder-data` volume: it holds the database.
+
+**Without Docker** (Node.js 20 or newer):
 
 ```bash
 npm ci --omit=dev

@@ -1,12 +1,16 @@
+# Run:   docker compose up -d
+# Uses the prebuilt image from GitHub. To build from this folder instead:
+#   docker compose up -d --build
 services:
   app:
+    image: ghcr.io/vinojkannan92-maker/bid-builder:latest
     build: .
     restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_FILE: /app/data/bidbuilder.db
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:3000"
     volumes:
       - bidbuilder-data:/app/data
 volumes:
