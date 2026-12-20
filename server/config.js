@@ -44,6 +44,19 @@ const cfg = {
   claudeAccessGroups: list(process.env.CLAUDE_ACCESS_GROUPS),
   defaultMonthlyTokenLimit: int(process.env.DEFAULT_MONTHLY_TOKEN_LIMIT, 2000000), // 0 = unlimited
   maxPromptChars: int(process.env.MAX_PROMPT_CHARS, 600000),
+
+  // First person to sign in becomes admin when no ADMIN_EMAILS / ADMIN_GROUPS are set.
+  firstUserAdmin: bool(process.env.FIRST_USER_IS_ADMIN, true),
+
+  // SharePoint / OneDrive (Microsoft Graph, app-only). Leave blank to use uploads only.
+  sharepoint: {
+    tenantId: process.env.SHAREPOINT_TENANT_ID || '',
+    clientId: process.env.SHAREPOINT_CLIENT_ID || '',
+    clientSecret: process.env.SHAREPOINT_CLIENT_SECRET || '',
+    // Commercial cloud by default. GCC High: https://graph.microsoft.us/v1.0 and https://login.microsoftonline.us
+    graphBase: (process.env.SHAREPOINT_GRAPH_BASE || 'https://graph.microsoft.com/v1.0').replace(/\/$/, ''),
+    loginBase: (process.env.SHAREPOINT_LOGIN_BASE || 'https://login.microsoftonline.com').replace(/\/$/, ''),
+  },
 };
 
 module.exports = cfg;

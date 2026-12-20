@@ -8,6 +8,7 @@ const A = require('./access');
 const auth = require('./auth');
 const claude = require('./claude');
 const { extractText } = require('./extract');
+const sharepoint = require('./sharepoint');
 
 // ---- startup checks
 const problems = [];
@@ -53,7 +54,7 @@ api.get('/me', (req, res) => {
   res.json({
     email: u.email, name: u.name, isAdmin: u.isAdmin, personId: u.person ? u.person.id : null,
     authMode: cfg.authMode, allowSelfJoin: cfg.allowSelfJoin, setupDone: !!(ws && ws.setup),
-    claude: claude.status(u), mock: cfg.mock,
+    claude: claude.status(u), mock: cfg.mock, sharepoint: sharepoint.configured(),
   });
 });
 
@@ -63,6 +64,10 @@ api.put('/workspace', auth.requireAdmin, (req, res) => {
   const ws = req.body;
   if (!ws || typeof ws !== 'object' || !Array.isArray(ws.people)) return res.status(400).json({ code: 'bad_request', message: 'Invalid workspace.' });
   ws.people = ws.people.map((p) => ({ id: String(p.id), name: String(p.name || '').slice(0, 120), title: String(p.title || '').slice(0, 160), email: String(p.email || '').trim().toLowerCase().slice(0, 200), parent: p.parent || null, access: ['own', 'below', 'all'].includes(p.access) ? p.access : '', claude: p.claude === true ? true : p.claude === false ? false : null, tokenLimit: p.tokenLimit === '' || p.tokenLimit == null ? null : Math.max(0, Math.floor(+p.tokenLimit) || 0) }));
+  const prev = store.getWorkspace();
+  ws.admins = Array.isArray(ws.admins) ? ws.admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean) : (prev && prev.admins) || [];
+  if (!ws.admins.length && !cfg.adminEmails.length && !cfg.adminGroups.length) ws.admins = [req.user.email]; // keep the first admin
+  if (ws.sharepoint && typeof ws.sharepoint === 'object') ws.sharepoint = { siteUrl: String(ws.sharepoint.siteUrl || '').trim(), drive: String(ws.sharepoint.drive || '').trim(), folders: ws.sharepoint.folders || {}, rfiFolder: String(ws.sharepoint.rfiFolder || '').trim(), lastSync: ws.sharepoint.lastSync || (prev && prev.sharepoint && prev.sharepoint.lastSync) || null };
   ws.updatedAt = Date.now();
   store.setWorkspace(ws);
   store.audit(req.user.email, 'workspace_saved', `${ws.people.length} people`);
@@ -92,8 +97,9 @@ api.get('/rfis', (req, res) => {
 api.post('/rfis', (req, res) => {
   const u = req.user, r = req.body;
   if (!r || !r.id || !r.name) return res.status(400).json({ code: 'bad_request', message: 'A bid needs a name.' });
-  if (!u.isAdmin && !(u.person && A.canAssign(u.ws, u.person))) return res.status(403).json({ code: 'forbidden', message: 'Only people who lead others can create bids.' });
-  if (!A.canAssignTo(u.ws, u, r.owner)) return res.status(403).json({ code: 'forbidden', message: 'You can only assign bids to people in your part of the org chart.' });
+  const forSelf = u.person && r.owner === u.person.id;
+  if (!u.isAdmin && !forSelf && !(u.person && A.canAssign(u.ws, u.person))) return res.status(403).json({ code: 'forbidden', message: 'You can create bids for yourself; only people who lead others can create bids for someone else.' });
+  if (!forSelf && !A.canAssignTo(u.ws, u, r.owner)) return res.status(403).json({ code: 'forbidden', message: 'You can only assign bids to people in your part of the org chart.' });
   if (store.getRfi(r.id)) return res.status(409).json({ code: 'exists', message: 'That bid already exists.' });
   r.rev = 1; r.rev_at = Date.now();
   store.putRfi(r);
@@ -151,6 +157,82 @@ api.delete('/library/:id', auth.requireAdmin, (req, res) => { store.deleteLibrar
 api.post('/extract', upload.single('file'), wrap(async (req, res) => {
   if (!req.file) return res.status(400).json({ code: 'bad_request', message: 'No file.' });
   res.json({ name: req.file.originalname, size: req.file.size, text: (await extractText(req.file)).slice(0, 200000) });
+}));
+
+// ---- skip setup: start a drafting session right away
+api.post('/quickstart', (req, res) => {
+  const u = req.user, b = req.body || {};
+  const cur = store.getWorkspace();
+  if (cur && cur.setup) return res.status(409).json({ code: 'already_set_up', message: 'This workspace is already set up.' });
+  if (!u.isAdmin) return res.status(403).json({ code: 'admin_only', message: 'Ask your admin to set up the workspace first.' });
+  const me = { id: 'p' + Math.random().toString(36).slice(2, 10), name: String(b.name || u.name).slice(0, 120), title: String(b.title || '').slice(0, 160), email: u.email, parent: null, access: '', claude: null, tokenLimit: null };
+  const ws = { company: String(b.company || '').slice(0, 160), sector: String(b.sector || '').slice(0, 80), shape: '', flatAll: true, setup: true, quick: true, admins: cfg.adminEmails.length || cfg.adminGroups.length ? [] : [u.email], people: [me], paths: {}, createdAt: Date.now(), updatedAt: Date.now() };
+  store.setWorkspace(ws);
+  const now = Date.now();
+  const r = { id: 'r' + Math.random().toString(36).slice(2, 10), name: String(b.bid || 'My first bid').slice(0, 200), customer: String(b.customer || '').slice(0, 200), deadline: /^\d{4}-\d{2}-\d{2}$/.test(b.deadline || '') ? b.deadline : '', estimate: 0, req: '', owner: me.id, status: 'In progress', createdAt: now, createdBy: me.name, startedAt: now, step: 0, money: { ceiling: '', price: '', margin: '15' }, qa: [], sel: store.listLibrary().map((f) => f.id), extra: [], folder: '', rfiPath: '', prop: null, research: null, agents: null, ver: 0, versions: [], chat: [], log: [{ t: now, who: me.name, kind: 'Quick session started', text: 'Setup skipped; organization can be added later' }], rev: 1, rev_at: now };
+  store.putRfi(r);
+  store.audit(u.email, 'quickstart', r.name);
+  res.json({ ws, rfiId: r.id });
+});
+
+// ---- SharePoint
+const spFail = (res, e) => { if (e instanceof sharepoint.SpError) return res.status(e.status).json({ code: e.code, message: e.message }); throw e; };
+api.post('/sharepoint/test', auth.requireAdmin, wrap(async (req, res) => {
+  try {
+    const { siteUrl, drive, path } = req.body || {};
+    const s = await sharepoint.resolveSite(siteUrl, drive);
+    const files = path ? await sharepoint.listFiles(s.driveId, path, 1) : [];
+    res.json({ site: s.siteName, drive: s.driveName, drives: s.drives, files: files.length, sample: files.slice(0, 8).map((f) => f.name) });
+  } catch (e) { spFail(res, e); }
+}));
+api.post('/sharepoint/sync', auth.requireAdmin, wrap(async (req, res) => {
+  try {
+    const ws = store.getWorkspace(), c = (ws && ws.sharepoint) || {};
+    if (!c.siteUrl) return res.status(400).json({ code: 'sp_no_site', message: 'Add the SharePoint site address first.' });
+    const s = await sharepoint.resolveSite(c.siteUrl, c.drive);
+    const existing = store.listLibrary().filter((f) => f.id.startsWith('sp_'));
+    const summary = { added: 0, updated: 0, unchanged: 0, removed: 0, skipped: [] , folders: {} };
+    const seen = new Set();
+    for (const [folder, path] of Object.entries(c.folders || {})) {
+      if (!path) continue;
+      const files = await sharepoint.listFiles(s.driveId, path);
+      summary.folders[folder] = files.length;
+      for (const f of files) {
+        const id = 'sp_' + f.id; seen.add(id);
+        if (!f.readable) { summary.skipped.push(f.name + ' (file type)'); continue; }
+        const old = existing.find((x) => x.id === id);
+        if (old && old.meta && old.meta.includes(f.eTag || '~')) { summary.unchanged++; continue; }
+        try {
+          const text = (await sharepoint.fileText(s.driveId, f)).slice(0, 200000);
+          store.addLibrary({ id, folder, name: f.name, kind: folder === 'resumes' ? 'resume' : ['capabilities', 'past'].includes(folder) ? 'company' : 'other', meta: `SharePoint · ${(f.path || '/')} · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB · ${f.eTag || ''}`, text, created_at: Date.now(), created_by: 'sharepoint' });
+          old ? summary.updated++ : summary.added++;
+        } catch (e) { summary.skipped.push(f.name + ' (' + (e.message || 'unreadable').slice(0, 80) + ')'); }
+      }
+    }
+    for (const f of existing) if (!seen.has(f.id)) { store.deleteLibrary(f.id); summary.removed++; }
+    ws.sharepoint = { ...c, lastSync: Date.now() }; store.setWorkspace(ws);
+    store.audit(req.user.email, 'sharepoint_sync', JSON.stringify(summary).slice(0, 1500));
+    res.json(summary);
+  } catch (e) { spFail(res, e); }
+}));
+api.get('/sharepoint/rfis', wrap(async (req, res) => {
+  try {
+    const c = (req.user.ws && req.user.ws.sharepoint) || {};
+    if (!c.siteUrl || !c.rfiFolder) return res.json({ files: [] });
+    const s = await sharepoint.resolveSite(c.siteUrl, c.drive);
+    const files = await sharepoint.listFiles(s.driveId, c.rfiFolder, 2);
+    res.json({ files: files.filter((f) => f.readable).sort((a, b) => String(b.modified).localeCompare(String(a.modified))).slice(0, 200) });
+  } catch (e) { spFail(res, e); }
+}));
+api.post('/sharepoint/fetch', wrap(async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (b.link) return res.json(await sharepoint.fromLink(b.link));
+    const c = (req.user.ws && req.user.ws.sharepoint) || {};
+    const s = await sharepoint.resolveSite(c.siteUrl, c.drive);
+    const text = await sharepoint.fileText(s.driveId, { id: String(b.itemId), name: String(b.name || ''), size: +b.size || 0 });
+    res.json({ name: b.name, text: text.slice(0, 200000) });
+  } catch (e) { spFail(res, e); }
 }));
 
 // ---- Claude

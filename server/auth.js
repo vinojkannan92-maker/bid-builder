@@ -135,7 +135,10 @@ function resolveUser(req) {
   const ws = store.getWorkspace();
   const person = A.personByEmail(ws, s.email);
   const groups = s.groups || [];
-  const isAdmin = cfg.adminEmails.includes(s.email) || groups.some((g) => cfg.adminGroups.includes(g));
+  const listed = (ws && Array.isArray(ws.admins) ? ws.admins : []).map((e) => String(e).toLowerCase());
+  const noAdminsYet = !cfg.adminEmails.length && !cfg.adminGroups.length && !listed.length;
+  const isAdmin = cfg.adminEmails.includes(s.email) || groups.some((g) => cfg.adminGroups.includes(g)) || listed.includes(s.email)
+    || (cfg.firstUserAdmin && noAdminsYet && !(ws && ws.setup));
   return { email: s.email, name: s.name, groups, person, isAdmin, ws };
 }
 

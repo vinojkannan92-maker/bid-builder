@@ -4,6 +4,19 @@ A multi-user app for writing bid and RFI responses with Claude. A team signs in 
 
 Built for government contractors first, but it works for any sector: banking, healthcare, construction, IT services and more.
 
+## Two ways to start
+
+The first time an admin signs in, the app offers two options:
+
+1. **Set up your organization.** A guided setup covers:
+   - company and sector;
+   - the org chart, typed in step by step, pasted, or uploaded as a CSV;
+   - the bids, one by one or from a CSV;
+   - the bid library, from SharePoint folders or uploaded files.
+
+   CSV templates for the org chart and the bids can be downloaded from the start screen.
+2. **Skip setup and start drafting.** Opens a drafting session straight away with nothing but the RFI. The org chart, library and SharePoint can be added later from the dashboard. Until then, everyone who joins sees every bid.
+
 ## What it does
 
 - **One-time setup** (admins): company and sector, the org chart (any shape: a flat team, one lead, or many levels), the bid library folders, and the bids.
@@ -118,7 +131,40 @@ Microsoft Entra ID and Google Workspace work the same way. Use their OIDC issuer
 
 People are matched to the org chart by **email**, so enter each person's work email in the org chart during setup.
 
-### 3. Run it
+### 3. SharePoint (optional)
+
+The Claude API key does **not** give the app access to SharePoint. SharePoint files are private to the company, so Microsoft has to let the app in. Pasting a SharePoint location without this step won't work. The app needs its own app registration in **Microsoft Entra ID**. Your Microsoft 365 admin does this once:
+
+1. **Entra admin center → App registrations → New registration.** Name it "Bid Builder". Single tenant. No redirect URI needed.
+2. **Certificates & secrets → New client secret.** Copy the value.
+3. **API permissions → Add → Microsoft Graph → Application permissions.** Choose one:
+   - **`Sites.Selected`** (recommended): the app can only read sites it's explicitly granted. After admin consent, grant read access to the bids site, for example with PowerShell:
+     ```powershell
+     Grant-PnPAzureADAppSitePermission -AppId <client-id> -DisplayName "Bid Builder" -Site https://yourcompany.sharepoint.com/sites/Bids -Permissions Read
+     ```
+     You can also use the Graph API: `POST /sites/{site-id}/permissions` with role `read`.
+   - **`Sites.Read.All`**: simpler, but lets the app read every site.
+4. **Grant admin consent.**
+5. Put the three values in `.env`:
+   ```env
+   SHAREPOINT_TENANT_ID=<Directory (tenant) ID>
+   SHAREPOINT_CLIENT_ID=<Application (client) ID>
+   SHAREPOINT_CLIENT_SECRET=<the secret value>
+   ```
+   For GCC High or DoD tenants, also set `SHAREPOINT_GRAPH_BASE=https://graph.microsoft.us/v1.0` and `SHAREPOINT_LOGIN_BASE=https://login.microsoftonline.us`.
+
+Then, in the app, an admin opens **Setup → Bid library**:
+1. Enter the site address, for example `https://yourcompany.sharepoint.com/sites/Bids`.
+2. Enter a folder path for each library folder (Resumes, Company capabilities, Past performance, Response templates, plus an optional unsorted folder) and an **RFI folder**.
+3. Click **Test connection**, then **Sync now**.
+
+The sync reads PDF, Word, PowerPoint, Excel and text files, including subfolders. Office files that aren't .docx are converted through Microsoft's own PDF conversion. Run the sync again whenever the folders change: unchanged files are skipped, and deleted ones are removed.
+
+When people start a bid, they can **pick the RFI from the SharePoint RFI folder** or **paste a SharePoint link** to the file, and the app reads it.
+
+Sign-in (Okta) and SharePoint access are separate on purpose. Okta says who the person is. The Entra app registration is what lets the server read SharePoint. Access inside the app still follows the org chart.
+
+### 4. Run it
 
 **With Docker (recommended).** No Node.js, packages or versions to install: everything is inside the image.
 
@@ -157,9 +203,9 @@ NODE_ENV=production npm start
 
 Put it behind HTTPS (a load balancer or a reverse proxy such as nginx). Session cookies are marked secure when `APP_URL` starts with `https://`.
 
-### 4. First sign-in
+### 5. First sign-in
 
-Sign in as an admin (listed in `ADMIN_EMAILS` or a member of `ADMIN_GROUPS`). The setup wizard walks through the company, sector, org chart, bid library uploads and bids. Everyone else who signs in is matched by email. People not in the chart can add themselves (`ALLOW_SELF_JOIN=true`) or ask an admin.
+Sign in as an admin: someone listed in `ADMIN_EMAILS`, a member of `ADMIN_GROUPS`, or, if neither is set, simply the first person to sign in. Choose **Set up your organization** or **Skip setup**. The setup wizard walks through the company, sector, org chart, bid library uploads and bids. Everyone else who signs in is matched by email. People not in the chart can add themselves (`ALLOW_SELF_JOIN=true`) or ask an admin.
 
 ## Settings
 
@@ -176,6 +222,8 @@ All settings are in `.env`. See [`.env.example`](.env.example) for the full list
 | `OIDC_*` | Your identity provider's app settings. |
 | `ADMIN_EMAILS`, `ADMIN_GROUPS` | Who is a workspace admin. |
 | `ALLOW_SELF_JOIN` | Let signed-in people add themselves to the org chart. |
+| `FIRST_USER_IS_ADMIN` | If no admins are configured, the first person to sign in becomes admin. |
+| `SHAREPOINT_*` | Entra app registration for reading SharePoint (optional). |
 | `DATABASE_FILE` | SQLite file location. Back it up. |
 
 ## Architecture
@@ -188,6 +236,7 @@ Express server (server/)
    ├─ auth.js     OIDC sign-in (Okta, Entra, Google) or dev picker; SQLite sessions
    ├─ access.js   org-chart visibility rules (enforced on every request)
    ├─ claude.js   access + budget checks, calls Claude with the company key, logs usage
+   ├─ sharepoint.js  Microsoft Graph: list folders, read files, resolve sharing links
    ├─ extract.js  PDF / Word / text → plain text for the agents
    └─ db.js       SQLite: workspace, bids, versions, library, usage, audit
    │
@@ -202,7 +251,7 @@ Claude API (api.anthropic.com)
 
 ## Roadmap ideas
 
-- SharePoint / Google Drive connectors for the library and RFI folders, instead of uploads.
+- Google Drive and Box connectors, and scheduled SharePoint syncs.
 - Export the final draft to Word using the company template.
 - Email or Teams alerts for deadlines and assignments.
 - Postgres option for large deployments.
@@ -210,3 +259,22 @@ Claude API (api.anthropic.com)
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## CSV formats
+
+Org chart (`name,title,email,reports_to`). In `reports_to`, put the manager's email or name. Leave it blank for the top.
+
+```csv
+name,title,email,reports_to
+Laura Bennett,VP Federal Programs,laura@yourcompany.com,
+Rajesh Kumar,Delivery Manager,rajesh@yourcompany.com,laura@yourcompany.com
+```
+
+Bids (`name,customer,deadline,estimate,owner_email,requirement`). The deadline is YYYY-MM-DD. Leave `owner_email` blank to put the bid in the queue.
+
+```csv
+name,customer,deadline,estimate,owner_email,requirement
+Help desk modernization,Federal civilian agency,2027-02-15,1800000,manoj@yourcompany.com,"24x7 service desk, 3000 users"
+```
+
+Excel: **File → Save As → CSV UTF-8**.

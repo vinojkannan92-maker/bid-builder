@@ -162,7 +162,7 @@ async function syncRfis(full){
 function pickMe(){ME=MEINFO&&MEINFO.personId?person(MEINFO.personId):null;if(!ME&&MEINFO&&MEINFO.isAdmin)ME={id:'__admin',name:MEINFO.name,title:'Workspace admin',email:MEINFO.email,parent:null}}
 function start(){
   pickMe();
-  if(!WS||!WS.setup)V.view=MEINFO.isAdmin?'setup':'waiting';
+  if(!WS||!WS.setup)V.view=MEINFO.isAdmin?(V.view==='setup'?'setup':'welcome'):'waiting';
   else if(!ME)V.view='join';
   else if(['loading','setup','waiting','join'].includes(V.view))V.view='dash';
   render();
@@ -184,6 +184,7 @@ function render(){
   if(V.view==='loading')h=`<div class="card" style="text-align:center;padding:60px 20px"><div class="radar" style="margin-bottom:18px"><div class="doc"><i></i><i></i><i></i><i></i></div></div><h2>Loading your workspace…</h2><p class="hint">Fetching your organization and bids.</p></div>`;
   else if(V.view==='setup')h=MEINFO&&MEINFO.isAdmin?setupView():waitingView();
   else if(V.view==='waiting')h=waitingView();
+  else if(V.view==='welcome')h=MEINFO&&MEINFO.isAdmin?welcomeView():waitingView();
   else if(V.view==='join'||!ME){V.view='join';h=joinView()}
   else if(V.view==='usage')h=usageView();
   else if(V.view==='dash')h=dashView();
@@ -203,6 +204,38 @@ function topBar(){
   <nav class="nav" aria-label="Main"><button data-act="nav" data-v="dash" class="${V.view==='dash'||V.view==='rfi'?'on':''}">Bids</button><button data-act="nav" data-v="pipe" class="${V.view==='pipe'?'on':''}">Pipeline</button><button data-act="nav" data-v="org" class="${V.view==='org'?'on':''}">Org chart</button><button data-act="nav" data-v="usage" class="${V.view==='usage'?'on':''}">Usage</button></nav>
   <button class="uchip" data-act="nav" data-v="usage" id="uchip" title="Your Claude usage this month">${usageChip()}</button>
   <div class="me">${av(ME)}<div><b>${esc(ME.name)}</b><br><small style="color:var(--mute)">${esc(ME.title||'')}${MEINFO.isAdmin?' · Admin':''}</small></div><a class="sm btnlink" href="/auth/logout">Sign out</a></div></div>`;
+}
+
+/* ---------- first run: two ways in ---------- */
+function welcomeView(){
+  return `<div class="hero"><div><h1>Welcome to <b>Bid builder</b></h1><p>Signed in as ${esc(MEINFO.email)}. Choose how you want to start. You can always do the full setup later.</p></div></div>
+  <div class="choose">
+  <div class="card opt"><span class="tag">Option 1 · recommended for teams</span><h2>Set up your organization</h2><p class="hint">About 5 to 10 minutes. Everyone gets the right access and the agents get your company's documents.</p>
+    <ul class="ul"><li><b>Org chart:</b> type it in step by step, paste it, or upload a CSV (Excel can save one).</li><li><b>Bids (RFIs):</b> how many you're working on, with deadlines and owners. Upload a CSV or add them one by one.</li><li><b>Bid library:</b> connect SharePoint folders for resumes, capabilities, past performance and templates, or upload files.</li><li><b>Sector:</b> so Claude uses the right rules and wording.</li></ul>
+    <div class="row"><button class="go" data-act="goSetup">Set up my organization</button><button class="sm" data-act="tpl" data-v="people">Org chart template (CSV)</button><button class="sm" data-act="tpl" data-v="bids">Bids template (CSV)</button></div></div>
+  <div class="card opt"><span class="tag">Option 2 · fastest</span><h2>Skip setup and start drafting</h2><p class="hint">Don't have the org chart or SharePoint details yet? Go straight to a drafting session. Bring the RFI and a few files; add the rest later.</p>
+    <div class="grid2"><label>Your name<input type="text" id="qs-name" value="${esc(MEINFO.name||'')}"></label><label>Your role (optional)<input type="text" id="qs-title" placeholder="e.g. Proposal manager"></label>
+    <label>Company (optional)<input type="text" id="qs-co"></label><label>Sector (optional)<select id="qs-sector"><option value="">Choose later</option>${SECTORS.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>
+    <label>Bid name<input type="text" id="qs-bid" placeholder="e.g. Help desk modernization RFP"></label><label>Deadline (optional)<input type="date" id="qs-dl"></label></div>
+    <div class="row"><button class="go" data-act="quick">Start a drafting session</button></div><div class="status err" id="qsst"></div></div>
+  </div>`;
+}
+
+/* ---------- CSV import ---------- */
+function parseCsv(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else f+=c}row.push(f);if(row.some(x=>x.trim()))rows.push(row);return rows.map(r=>r.map(x=>x.trim()))}
+function csvObjects(t){const rows=parseCsv(t.replace(/^\uFEFF/,''));if(!rows.length)return [];const h=rows[0].map(x=>x.toLowerCase().replace(/[^a-z]/g,''));return rows.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]||''])))}
+const TPL={people:'name,title,email,reports_to\nLaura Bennett,VP Federal Programs,laura@yourcompany.com,\nRajesh Kumar,Delivery Manager,rajesh@yourcompany.com,laura@yourcompany.com\nShamir Ali,Team Lead,shamir@yourcompany.com,rajesh@yourcompany.com\nManoj Pillai,Developer,manoj@yourcompany.com,shamir@yourcompany.com\n',bids:'name,customer,deadline,estimate,owner_email,requirement\nHelp desk modernization,Federal civilian agency,2027-02-15,1800000,manoj@yourcompany.com,"Short summary of the RFI (optional)"\nClaims processing AI pilot,Federal benefits agency,2027-01-30,750000,,\n'};
+function dlText(name,text,type='text/csv'){const u=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+function importPeople(text){
+  const rows=csvObjects(text).filter(r=>r.name);if(!rows.length)return 0;const made=[];
+  for(const r of rows){const ex=P().find(p=>r.email&&(p.email||'').toLowerCase()===r.email.toLowerCase());if(ex){ex.name=r.name;ex.title=r.title||ex.title;made.push(ex)}else made.push(addPerson(r.name,r.title||'',null,r.email||''))}
+  rows.forEach((r,i)=>{const m=(r.reportsto||r.manager||'').toLowerCase();if(!m)return;const pa=P().find(x=>x.id!==made[i].id&&((x.email||'').toLowerCase()===m||x.name.toLowerCase()===m));if(pa)made[i].parent=pa.id});
+  saveWs();V.su.done=P().map(p=>p.id);V.su.cur=null;return rows.length;
+}
+function importBids(text){
+  const rows=csvObjects(text).filter(r=>r.name);
+  rows.forEach(r=>{const own=P().find(p=>r.owneremail&&(p.email||'').toLowerCase()===r.owneremail.toLowerCase());const x=makeRfi({name:r.name,customer:r.customer||'',deadline:/^\d{4}-\d{2}-\d{2}$/.test(r.deadline||'')?r.deadline:'',estimate:num(r.estimate),req:r.requirement||'',owner:own?own.id:null});RF[x.id]=x;saveRfi(x,50)});
+  return rows.length;
 }
 
 /* ---------- setup wizard ---------- */
@@ -239,7 +272,8 @@ function peopleStep(){
   else ask=`<div class="ask"><h3>Everyone's covered</h3><p class="hint">${ppl.length} ${ppl.length===1?'person':'people'} in the chart. Click anyone in the chart to change their name, title, manager or what they can see.</p><div class="row"><button data-act="rootMode">Add someone at the top level</button><button data-act="restartQ">Go through the questions again</button></div></div>`;
   const left=s.done.length||s.cur?`<p class="sample">Asked about ${s.done.length} of ${ppl.length} people.</p>`:'';
   return `<div class="split"><div class="card">${ask}${left}
-    <details style="margin-top:18px"><summary style="cursor:pointer;color:var(--sky)">Or paste a list</summary><p class="hint" style="margin-top:8px">One person per line: name, title, work email, who they report to (leave blank for the top).</p>
+    <div class="card" style="background:var(--deep);margin-top:18px;padding:16px"><b>Have it in a spreadsheet?</b><p class="hint" style="margin:4px 0 8px">Upload a CSV with columns name, title, email, reports_to (a manager's email or name). Save from Excel as "CSV UTF-8".</p><div class="row" style="margin-top:0"><input type="file" accept=".csv,text/csv" data-csv="people" aria-label="Upload org chart CSV"><button class="sm" data-act="tpl" data-v="people">Download template</button></div></div>
+    <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--sky)">Or paste a list</summary><p class="hint" style="margin-top:8px">One person per line: name, title, work email, who they report to (leave blank for the top).</p>
     <textarea id="paste" rows="5" placeholder="Laura Bennett, VP Federal Programs, laura@company.com,&#10;Rajesh Kumar, Delivery Manager, rajesh@company.com, Laura Bennett"></textarea><div class="row"><button data-act="paste">Add from list</button></div></details>
     ${WS.shape==='team'||WS.shape==='lead'?`<label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-size:15px"><input type="checkbox" data-ch="flatAll" ${WS.flatAll?'checked':''} style="width:20px;height:20px;accent-color:var(--pink)"> Everyone can see every bid (good for small teams)</label>`:''}
     <div class="row"><button data-act="su" data-v="0">Back</button><button class="go" data-act="su" data-v="2">Next: who sees what</button></div><div class="status err" id="sust"></div></div>
@@ -264,27 +298,38 @@ function accessStep(){
   <table class="tbl"><thead><tr><th>Person</th><th class="hide">Reports to</th><th>Can see</th><th>Can assign bids</th></tr></thead><tbody>${treeOrder().map(({p,d})=>`<tr><td><div class="who" style="padding-left:${Math.min(d,6)*14}px">${av(p)}<div><b>${esc(p.name)}</b><small>${esc(p.title||'')}</small></div></div></td><td class="hide">${esc(person(p.parent)?.name||'—')}</td><td><select data-ch="p.access" data-id="${esc(p.id)}" aria-label="What ${esc(p.name)} can see" ${WS.flatAll?'disabled':''}><option value="">Automatic (${esc(ACC[kids(p.id).length?'below':'own'])})</option>${Object.entries(ACC).map(([k,v])=>`<option value="${k}" ${p.access===k?'selected':''}>${v}</option>`).join('')}</select></td><td>${canAssign(p)?'Yes':'No'}</td></tr>`).join('')}</tbody></table>
   <div class="row"><button data-act="su" data-v="1">Back</button><button class="go" data-act="su" data-v="3">Next: bid library</button></div></div>`;
 }
+function spPanel(){
+  const c=WS.sharepoint||(WS.sharepoint={siteUrl:'',drive:'',folders:{},rfiFolder:''});c.folders=c.folders||{};
+  if(!MEINFO.sharepoint)return `<div class="card" style="background:var(--deep)"><h3 style="font-size:17px">SharePoint <small style="color:var(--mute);font-weight:400">· not connected</small></h3><p class="hint" style="margin:6px 0 0">To read the library straight from SharePoint, your Microsoft 365 admin registers an app in Entra ID and you add its SHAREPOINT_TENANT_ID, SHAREPOINT_CLIENT_ID and SHAREPOINT_CLIENT_SECRET to the server's .env (the README has the steps). Until then, upload files below.</p></div>`;
+  return `<div class="card" style="background:var(--deep)"><h3 style="font-size:17px">SharePoint <small style="color:#4fd18b;font-weight:400">· connected</small></h3><p class="hint" style="margin:6px 0 10px">Point each folder at a SharePoint folder. "Sync now" reads every PDF, Word, PowerPoint, Excel and text file in it (and its subfolders) into the library. Run it again whenever the folders change.</p>
+  <div class="grid2"><label>Site address<input type="text" data-in="sp.siteUrl" value="${esc(c.siteUrl||'')}" placeholder="https://yourcompany.sharepoint.com/sites/Bids"></label><label>Document library (optional)<input type="text" data-in="sp.drive" value="${esc(c.drive||'')}" placeholder="Documents"></label>
+  ${FOLDERS.map(([k,n])=>`<label>${esc(n)} folder<input type="text" data-in="sp.folder" data-k="${k}" value="${esc(c.folders[k]||'')}" placeholder="${esc(k==='misc'?'e.g. Shared/Unsorted (optional)':'e.g. Bid Library/'+n)}"></label>`).join('')}
+  <label>RFI folder (client documents)<input type="text" data-in="sp.rfiFolder" value="${esc(c.rfiFolder||'')}" placeholder="e.g. RFIs"></label></div>
+  <div class="row"><button data-act="spTest">Test connection</button><button class="go" data-act="spSync">Sync now</button>${c.lastSync?`<span class="sample">Last synced ${esc(fts(c.lastSync))}</span>`:''}</div><div class="status" id="spst"></div></div>`;
+}
 function libStep(){
-  return `<div class="card"><h2>Your bid library</h2><p class="hint">Claude's agents read these folders on every bid. Upload PDF, Word, text or Markdown files into each folder. The location field is just a note of where the originals live (for example a SharePoint path).</p>
+  return `<div class="card"><h2>Your bid library</h2><p class="hint">Claude's agents read these folders on every bid: resumes, company capabilities, past performance and response templates. Connect SharePoint, upload files, or both.</p>
+  ${spPanel()}
+  <h3 style="font-size:17px;margin:20px 0 4px">Files in the library</h3>
   ${FOLDERS.map(([k,n])=>{const ds=DOCS.filter(d=>folderOf(d)===k);return `<div class="card" style="background:var(--deep);margin:12px 0"><h3 style="font-size:17px;margin-bottom:6px">${esc(n)} <small style="color:var(--mute);font-weight:400">· ${ds.length} files</small></h3>
-  <label class="lbl">Where the originals live<input type="text" data-in="path" data-k="${k}" value="${esc(libPath(k))}" style="margin-top:6px"></label>
-  <div class="list" style="margin-top:10px">${ds.map(d=>`<div class="li"><span><b>${esc(d.name)}</b> <small>· ${esc(d.meta||'')}</small></span><button class="sm" data-act="rmLib" data-id="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">Remove</button></div>`).join('')||'<p class="hint">No files yet.</p>'}</div>
+  <div class="list" style="margin-top:10px;max-height:260px;overflow:auto">${ds.map(d=>`<div class="li"><span><b>${esc(d.name)}</b> <small>· ${esc(String(d.meta||'').replace(/ · "?[^·]*"?$/,''))}</small></span><button class="sm" data-act="rmLib" data-id="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">Remove</button></div>`).join('')||'<p class="hint">No files yet.</p>'}</div>
   <div class="drop">Upload files: <input type="file" multiple data-lib="${k}" accept=".pdf,.docx,.txt,.md,.csv"></div></div>`}).join('')}
-  <p class="hint">The client's RFI document is different for every bid, so Claude asks for it when someone starts a bid.</p>
+  <p class="hint">The client's RFI document is different for every bid, so Claude asks for it when someone starts a bid${MEINFO.sharepoint?', and can pick it from the RFI folder':''}.</p>
   <div class="row"><button data-act="su" data-v="2">Back</button><button class="go" data-act="su" data-v="4">Next: bids</button></div></div>`;
 }
 function bidsStep(){
   const list=Object.values(RF).sort((a,b)=>(a.deadline||'').localeCompare(b.deadline||''));
   return `<div class="split"><div class="card"><h2>Add your bids</h2><p class="hint">Add each bid (RFI) you're working on now. Assign it to someone, or leave it in the queue for a lead to assign. You can add more later.</p>${newRfiForm('su')}
-    <details style="margin-top:16px"><summary style="cursor:pointer;color:var(--sky)">Or paste a list</summary><p class="hint" style="margin-top:8px">One bid per line: name | customer | deadline (YYYY-MM-DD) | estimate</p><textarea id="bpaste" rows="4" placeholder="Help desk modernization | Federal agency | 2027-02-15 | 1800000"></textarea><div class="row"><button data-act="bpaste">Add from list</button></div></details>
+    <div class="card" style="background:var(--deep);margin-top:16px;padding:16px"><b>Many bids?</b><p class="hint" style="margin:4px 0 8px">Upload a CSV with columns name, customer, deadline (YYYY-MM-DD), estimate, owner_email, requirement.</p><div class="row" style="margin-top:0"><input type="file" accept=".csv,text/csv" data-csv="bids" aria-label="Upload bids CSV"><button class="sm" data-act="tpl" data-v="bids">Download template</button></div></div>
+    <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--sky)">Or paste a list</summary><p class="hint" style="margin-top:8px">One bid per line: name | customer | deadline (YYYY-MM-DD) | estimate</p><textarea id="bpaste" rows="4" placeholder="Help desk modernization | Federal agency | 2027-02-15 | 1800000"></textarea><div class="row"><button data-act="bpaste">Add from list</button></div></details>
     <div class="row"><button data-act="su" data-v="3">Back</button><button class="go" data-act="su" data-v="5">Next</button></div></div>
     <div class="card"><h2>${list.length} ${list.length===1?'bid':'bids'}</h2>${list.length?`<div class="list">${list.map(r=>`<div class="li"><span><b>${esc(r.name)}</b><br><small>${esc(r.customer||'')} · due ${esc(fdate(r.deadline))} · ${esc(person(r.owner)?.name||'In queue')}</small></span><button class="sm" data-act="rmRfi" data-id="${esc(r.id)}" aria-label="Remove ${esc(r.name)}">Remove</button></div>`).join('')}</div>`:'<p class="hint">Bids you add appear here.</p>'}</div></div>`;
 }
 function newRfiForm(ctx){
-  const who=ctx==='su'?P():assignable();
+  const who=ctx==='su'?P():canAssign()?assignable():[ME];
   return `<div class="grid2"><label>Bid name<input type="text" id="nr-name" placeholder="e.g. Help desk modernization"></label><label>Customer<input type="text" id="nr-cust" placeholder="e.g. Federal civilian agency"></label>
   <label>Deadline<input type="date" id="nr-dl"></label><label>Estimate ($)<input type="text" id="nr-est" inputmode="decimal" placeholder="e.g. 1,800,000"></label>
-  <label>Assign to<select id="nr-own"><option value="">Leave in the queue</option>${who.map(p=>`<option value="${esc(p.id)}">${esc(label(p))}</option>`).join('')}</select></label></div>
+  <label>Assign to<select id="nr-own">${ctx!=='su'&&!canAssign()?'':'<option value="">Leave in the queue</option>'}${who.map(p=>`<option value="${esc(p.id)}">${esc(label(p))}</option>`).join('')}</select></label></div>
   <label class="lbl" for="nr-req" style="margin-top:12px">Requirement or RFP summary (optional)</label><textarea id="nr-req" rows="3"></textarea>
   <div class="row"><button class="go" data-act="addRfi" data-v="${ctx}">Add bid</button>${ctx==='dash'?'<button data-act="newRfi">Cancel</button>':''}</div>`;
 }
@@ -339,7 +384,8 @@ function dashView(){
   const kp=[['Bids you can see',vis.length],['Yours',mine.length],['In progress',vis.filter(r=>r.status==='In progress').length],...(canAssign()?[['In the queue',queue.length,queue.length?'warn':'']]:[]),['Due in 7 days',soon.length,soon.length?'warn':''],['Overdue',late.length,late.length?'hot':'']];
   const team=canAssign()?assignable().map(p=>[p,vis.filter(r=>r.owner===p.id&&r.status!=='Submitted').length]).sort((x,y)=>y[1]-x[1]):[];
   const mx=Math.max(1,...team.map(x=>x[1]));
-  return `<div class="greet"><div><h1>${gr}, ${esc(ME.name.split(' ')[0])}</h1><p>${a==='all'?'You can see every bid in '+esc(WS.company||'the company')+'.':a==='below'?`You can see your bids and those of the ${below(ME.id).length} ${below(ME.id).length===1?'person':'people'} under you.`:'You can see the bids assigned to you.'}</p></div>${canAssign()?`<button class="go" data-act="newRfi">New bid</button>`:''}</div>
+  return `<div class="greet"><div><h1>${gr}, ${esc(ME.name.split(' ')[0])}</h1><p>${a==='all'?'You can see every bid in '+esc(WS.company||'the company')+'.':a==='below'?`You can see your bids and those of the ${below(ME.id).length} ${below(ME.id).length===1?'person':'people'} under you.`:'You can see the bids assigned to you.'}</p></div><button class="go" data-act="newRfi">New bid</button></div>
+  ${WS.quick&&MEINFO.isAdmin?`<div class="note">You skipped setup. When you're ready, add your org chart, bid library and SharePoint so the whole team can use it. <button class="sm" data-act="resetup" style="margin-left:8px">Set up my organization</button></div>`:''}
   ${CL.enabled?'':`<div class="note" style="color:#ffb3c7;border-color:#ff5c8a66;background:#ff5c8a1a">${esc(CL.message)} You can still view bids, edit drafts by hand and track deadlines.</div>`}
   ${V.newRfi?`<div class="card"><h2>New bid</h2>${newRfiForm('dash')}</div>`:''}
   <div class="kpis">${kp.map(k=>`<div class="kpi ${k[2]||''}"><small>${k[0]}</small><b>${k[1]}</b></div>`).join('')}</div>
@@ -414,6 +460,7 @@ function rfiView(){
 
 /* ---------- workspace ---------- */
 function allDocs(r){return DOCS.concat(r.extra||[])}
+function syncSel(r){if(!r.seen)r.seen=(r.sel||[]).slice();const seen=new Set(r.seen);let ch=false;for(const d of DOCS)if(!seen.has(d.id)){r.seen.push(d.id);(r.sel=r.sel||[]).push(d.id);ch=true}const ids=new Set(allDocs(r).map(d=>d.id));const before=(r.sel||[]).length;r.sel=(r.sel||[]).filter(id=>ids.has(id));if(ch||r.sel.length!==before)saveRfi(r,900)}
 function docsText(r){return allDocs(r).filter(d=>(r.sel||[]).includes(d.id)).map(d=>`--- FILE: ${d.name}\n${d.text}`).join('\n\n')}
 const money=r=>({ceiling:num(r.money?.ceiling),price:num(r.money?.price),margin:num(r.money?.margin)||15});
 function qaText(r){return (r.qa||[]).filter(x=>x.a&&x.a.trim()).map(x=>`Q: ${x.q}\nA: ${x.a}`).join('\n')||'(no answers given)'}
@@ -438,6 +485,7 @@ function reqStep(r,ed){const dis=ed?'':'disabled';
   <div class="grid2" style="margin-top:8px"><label>RFI document location<input type="text" data-in="r.rfiPath" value="${esc(r.rfiPath||'')}" placeholder="e.g. SharePoint › RFIs › ${esc(r.name)}.pdf" ${dis}></label></div>
   <label class="lbl" style="margin-top:12px">RFI text<textarea rows="8" data-in="r.req" aria-label="RFI text" style="margin-top:6px" ${dis}>${esc(r.req||'')}</textarea></label>
   ${ed?`<div class="drop">Or upload it (PDF, Word, text): <input type="file" id="rfiup" accept=".pdf,.docx,.txt,.md"></div>`:''}
+  ${ed&&MEINFO.sharepoint?`<div class="row"><button class="sm" data-act="spLink">Fetch from the SharePoint link above</button>${WS.sharepoint&&WS.sharepoint.rfiFolder?'<button class="sm" data-act="spPick">Pick from the SharePoint RFI folder</button>':''}</div>${V.spFiles?`<div class="list" style="margin-top:10px;max-height:260px;overflow:auto">${V.spFiles.length?V.spFiles.map((f,i)=>`<div class="li"><span><b>${esc(f.name)}</b><br><small>${esc(f.path||'/')} · ${esc(fts(Date.parse(f.modified)))}</small></span><button class="sm" data-act="spLoad" data-i="${i}">Use this</button></div>`).join(''):'<p class="hint">No readable files in the RFI folder.</p>'}</div>`:''}<div class="status" id="spst"></div>`:''}
   <div class="money"><label>Government estimate or ceiling ($)<input type="text" inputmode="decimal" data-in="r.ceiling" value="${esc(r.money?.ceiling||'')}" ${dis}></label><label>Our price ($), optional<input type="text" inputmode="decimal" data-in="r.price" value="${esc(r.money?.price||'')}" placeholder="Leave blank for Claude to suggest" ${dis}></label><label>Margin we need (%)<input type="text" inputmode="decimal" data-in="r.margin" value="${esc(r.money?.margin||'15')}" ${dis}></label><div class="gap" id="gap">${esc(gapLine(r))}</div></div>
   ${ed?`<div class="row"><button class="go" data-act="toQ">Next: Claude's questions</button>${!r.req?`<button data-act="sampleReq">Use the sample RFI</button>`:''}</div>`:''}<div class="status" id="st1"></div></div>`}
 function qaStep(r,ed){const dis=ed?'':'disabled';
@@ -446,6 +494,7 @@ function qaStep(r,ed){const dis=ed?'':'disabled';
 
   ${ed?`<div class="row"><button data-act="wsBack" data-v="0">Back</button><button data-act="fillQa">Fill sample answers</button><button class="go" data-act="toFolder">Next: choose the folder</button></div>`:''}</div>`}
 function folderStep(r,ed){
+  if(ed)syncSel(r);
   const docs=allDocs(r),fileHTML=d=>`<div class="file" data-f="${esc(d.id)}"><div class="ic ${d.kind==='company'?'cert':d.kind==='other'?'oth':''}">${d.kind==='company'?'CERT':d.kind==='other'?'FILE':'CV'}</div><div><b>${esc(d.name)}</b><small>${esc(d.meta)}</small></div><label><input type="checkbox" data-ch="sel" data-id="${esc(d.id)}" ${(r.sel||[]).includes(d.id)?'checked':''} aria-label="Include ${esc(d.name)}" ${ed?'':'disabled'}></label></div>`;
   return `<div class="card"><h2>Your bid library</h2><p class="hint">Three specialist agents read these folders in parallel: one picks the best resumes, one finds similar past wins, one pulls the company's strengths. A lead agent then writes the draft in your template. The unsorted shared drive is scanned too, for anything useful hiding in the junk.</p>
   ${FOLDERS.map(([k,n])=>{const ds=docs.filter(d=>folderOf(d)===k);return ds.length?`<h3 style="font-size:16px;margin:18px 0 0">${esc(n)} <small style="color:var(--mute);font-weight:400">· ${esc(libPath(k))} · ${ds.length} files</small></h3><div class="files">${ds.map(fileHTML).join('')}</div>`:''}).join('')}
@@ -555,6 +604,7 @@ ${JSON.stringify(an)}
 FILES:
 ${docs.map(d=>`--- FILE: ${d.name}\n${d.text}`).join('\n\n')||'(none)'}`;
 async function generate(r){
+  syncSel(r);
   if(!(r.sel||[]).length){toast('Pick at least one file.');return}
   const sel=allDocs(r).filter(d=>r.sel.includes(d.id)),in_=k=>sel.filter(d=>folderOf(d)===k);
   logR(r,'Bid library scanned',`${sel.length} files: `+FOLDERS.map(([k,n])=>`${n} ${in_(k).length}`).join(', '));startWork(r);
@@ -654,6 +704,18 @@ document.addEventListener('click',async e=>{
   switch(a){
   case 'nav':if(v==='usage')USAGE=null;V.view=v;V.rfi=null;V.newRfi=false;render();window.scrollTo(0,0);break;
   case 'reload':location.reload();break;
+  case 'goSetup':V.view='setup';V.su={step:0,cur:null,done:[],rootMode:false};render();window.scrollTo(0,0);break;
+  case 'tpl':dlText(v==='people'?'org-chart-template.csv':'bids-template.csv',TPL[v]);break;
+  case 'quick':{b.disabled=true;try{const x=await call('POST','/api/quickstart',{name:$('qs-name').value.trim(),title:$('qs-title').value.trim(),company:$('qs-co').value.trim(),sector:$('qs-sector').value,bid:$('qs-bid').value.trim(),deadline:$('qs-dl').value});WS=x.ws;await loadMe();await syncRfis(true);pickMe();V.view='rfi';V.rfi=x.rfiId;V.tab='work';render();window.scrollTo(0,0)}catch(err){b.disabled=false;$('qsst').textContent=err.message||'Could not start.'}break}
+  case 'spTest':case 'spSync':{const st=$('spst');saveWs(0);await (queues.ws||Promise.resolve());const c=WS.sharepoint||{};if(!c.siteUrl){st.className='status err';st.textContent='Add the site address first.';break}b.disabled=true;st.className='status';st.textContent=a==='spTest'?'Connecting…':'Reading SharePoint folders… this can take a few minutes for large libraries.';
+    try{if(a==='spTest'){const firstPath=Object.values(c.folders||{}).find(Boolean)||c.rfiFolder||'';const x=await call('POST','/api/sharepoint/test',{siteUrl:c.siteUrl,drive:c.drive,path:firstPath});st.textContent=`Connected to "${x.site}", library "${x.drive}"${firstPath?`. "${firstPath}" has ${x.files} files`+(x.sample.length?': '+x.sample.join(', '):''):''}. Libraries on this site: ${x.drives.join(', ')}.`}
+    else{const x=await call('POST','/api/sharepoint/sync');DOCS=await call('GET','/api/library');WS=await call('GET','/api/workspace');render();const s2=$('spst');if(s2)s2.textContent=`Synced: ${x.added} added, ${x.updated} updated, ${x.unchanged} unchanged, ${x.removed} removed.${x.skipped.length?' Skipped '+x.skipped.length+': '+x.skipped.slice(0,6).join('; ')+(x.skipped.length>6?'…':''):''}`}}
+    catch(err){const s2=$('spst');if(s2){s2.className='status err';s2.textContent=err.message||'SharePoint request failed.'}}b.disabled=false;break}
+  case 'spPick':{const st=$('spst');st.className='status';st.textContent='Loading the RFI folder…';try{const x=await call('GET','/api/sharepoint/rfis');V.spFiles=x.files;render()}catch(err){st.className='status err';st.textContent=err.message}break}
+  case 'spLoad':case 'spLink':{const st=$('spst');let f=null;if(a==='spLoad')f=V.spFiles[+b.dataset.i];else if(!/^https:\/\//.test(r.rfiPath||'')){st.className='status err';st.textContent='Paste the SharePoint link to the RFI file in "RFI document location" first.';break}
+    st.className='status';st.textContent='Reading the document from SharePoint…';b.disabled=true;
+    try{const x=a==='spLoad'?await call('POST','/api/sharepoint/fetch',{itemId:f.id,name:f.name,size:f.size}):await call('POST','/api/sharepoint/fetch',{link:r.rfiPath});r.req=String(x.text||'').slice(0,60000);if(a==='spLoad')r.rfiPath='SharePoint › '+(WS.sharepoint.rfiFolder||'')+(f.path&&f.path!==WS.sharepoint.rfiFolder?' › '+f.path.split('/').slice(-1)[0]:'')+' › '+f.name;logR(r,'RFI document loaded from SharePoint',x.name||f.name);V.spFiles=null;saveRfi(r);render()}
+    catch(err){b.disabled=false;st.className='status err';st.textContent=err.message||'Could not read that file.'}break}
   case 'join':{const n=$('jn').value.trim();if(!n){$('jst').textContent='Add your name.';return}b.disabled=true;try{WS=await call('POST','/api/join',{name:n,title:$('jt').value,parent:$('jp').value||null});await loadMe();pickMe();toast('Welcome, '+n.split(' ')[0]+'.');V.view='dash';render()}catch(err){b.disabled=false;$('jst').textContent=err.message||'Could not join.'}break}
   case 'ocSel':V.ocSel=id||null;render();if(id){const d=document.querySelector('.ocwrap');d&&d.nextElementSibling}break;
   case 'ocCol':{e.stopPropagation();const c=V.ocCol||[];V.ocCol=c.includes(id)?c.filter(x=>x!==id):[...c,id];render();break}
@@ -662,7 +724,7 @@ document.addEventListener('click',async e=>{
   case 'pAll':V.pCol=v==='close'?P().filter(p=>kids(p.id).length&&kids(p.id).every(k=>!kids(k.id).length)).map(p=>p.id):[];render();break;
   case 'pzoom':V.pzoom=v==='0'?null:Math.max(.5,Math.min(1.5,(V.pzoom||fitNow())+(+v)*.1));render();break;
   case 'zoom':V.zoom=v==='0'?null:Math.max(.5,Math.min(1.5,(V.zoom||fitNow())+(+v)*.1));render();break;
-  case 'resetup':if(!MEINFO.isAdmin){toast('Only admins can change the setup.');break}V.view='setup';V.su={step:1,cur:null,done:P().map(p=>p.id),rootMode:false};render();break;
+  case 'resetup':if(!MEINFO.isAdmin){toast('Only admins can change the setup.');break}if(WS.quick){WS.shape='';WS.flatAll=false}V.view='setup';V.su={step:0,cur:null,done:P().map(p=>p.id),rootMode:false};render();break;
   case 'shape':ensureWs();WS.shape=v;if(v==='team')WS.flatAll=true;saveWs();render();break;
   case 'su':setupNext(+v);break;
   case 'addRoot':case 'addKid':{const n=$('gn').value.trim();if(!n){$('gn').focus();return}const p=addPerson(n,$('gt').value,a==='addKid'?V.su.cur:null,$('ge')?$('ge').value:'');if(a==='addRoot'){V.su.rootMode=false;if(!V.su.cur&&WS.shape!=='team')V.su.cur=p.id;else if(WS.shape==='team'){V.su.rootMode=true;V.su.done.push(p.id)}}render();setTimeout(()=>$('gn')&&$('gn').focus(),0);break}
@@ -673,7 +735,7 @@ document.addEventListener('click',async e=>{
   case 'selP':V.sel=id||null;render();break;
   case 'rmP':rmPerson(id);render();break;
   case 'paste':{const lines=$('paste').value.split('\n').map(l=>l.split(',').map(x=>x.trim())).filter(x=>x[0]);const made=[];for(const [n,t,em] of lines)made.push(addPerson(n,t||'',null,em));lines.forEach(([n,t,em,m],i)=>{if(m){const pa=P().find(x=>x.name.toLowerCase()===m.toLowerCase()&&x.id!==made[i].id);if(pa)made[i].parent=pa.id}});saveWs();V.su.done=P().map(p=>p.id);V.su.cur=null;toast(made.length+' people added.');render();break}
-  case 'finish':WS.setup=true;saveWs(0);await (queues.ws||Promise.resolve());await loadMe();pickMe();V.view=ME?'dash':'join';render();window.scrollTo(0,0);break;
+  case 'finish':WS.setup=true;WS.quick=false;saveWs(0);await (queues.ws||Promise.resolve());await loadMe();pickMe();V.view=ME?'dash':'join';render();window.scrollTo(0,0);break;
   case 'rmLib':try{await call('DELETE','/api/library/'+encodeURIComponent(id));DOCS=DOCS.filter(d=>d.id!==id);render()}catch(err){toast(err.message)}break;
   case 'addRfi':{const n=$('nr-name').value.trim();if(!n){$('nr-name').focus();return}const x=makeRfi({name:n,customer:$('nr-cust').value.trim(),deadline:$('nr-dl').value,estimate:num($('nr-est').value),req:$('nr-req').value.trim(),owner:$('nr-own').value||null});RF[x.id]=x;saveRfi(x,50);if(v==='dash')V.newRfi=false;toast('Bid added'+(x.owner?' and assigned to '+person(x.owner).name:' to the queue')+'.');render();break}
   case 'bpaste':{const lines=$('bpaste').value.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(x=>x[0]);lines.forEach(([n,c,d,es])=>{const x=makeRfi({name:n,customer:c||'',deadline:/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:'',estimate:num(es)});RF[x.id]=x;saveRfi(x,50)});toast(lines.length+' bids added.');render();break}
@@ -721,6 +783,8 @@ document.addEventListener('input',e=>{
   const t=e.target,k=t.dataset&&t.dataset.in;if(!k)return;const r=R();
   if(k==='ws.company'){WS.company=t.value;saveWs()}
   else if(k==='path'){WS.paths=WS.paths||{};WS.paths[t.dataset.k]=t.value;saveWs()}
+  else if(k==='sp.siteUrl'||k==='sp.drive'||k==='sp.rfiFolder'){WS.sharepoint=WS.sharepoint||{folders:{}};WS.sharepoint[k.slice(3)]=t.value.trim();saveWs(800)}
+  else if(k==='sp.folder'){WS.sharepoint=WS.sharepoint||{folders:{}};WS.sharepoint.folders=WS.sharepoint.folders||{};WS.sharepoint.folders[t.dataset.k]=t.value.trim();saveWs(800)}
   else if(k==='p.name'||k==='p.title'||k==='p.email'){const p=person(t.dataset.id);if(p){p[k.slice(2)]=k==='p.email'?t.value.trim().toLowerCase():t.value;saveWs()}}
   else if(k==='plimit'){const p=person(t.dataset.id);if(p){const v=t.value.replace(/[^0-9]/g,'');p.tokenLimit=v===''?null:+v;saveWs(900)}}
   else if(k==='q'){V.q=t.value;drawTable()}
@@ -732,6 +796,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
   const t=e.target,k=t.dataset&&t.dataset.ch,r=R();
+  if(t.dataset&&t.dataset.csv&&t.files[0]){const txt=await t.files[0].text();const n=t.dataset.csv==='people'?importPeople(txt):importBids(txt);toast(n?`${n} ${t.dataset.csv==='people'?'people':'bids'} imported.`:'No rows found. Check the column names against the template.',5000);t.value='';render();return}
   if(t.dataset&&t.dataset.lib){const fd=new FormData();fd.append('folder',t.dataset.lib);for(const f of t.files)fd.append('files',f);try{const x=await call('POST','/api/library',fd);DOCS=DOCS.concat(x);toast(x.length+' file'+(x.length===1?'':'s')+' added.')}catch(err){toast(err.message||'Upload failed.')}t.value='';render();return}
   if(t.id==='rfiup'&&r&&t.files[0]){const f=t.files[0];let txt='';try{txt=(await extractFile(f)).text}catch(err){toast(err.message||'Could not read that file.');t.value='';return}r.req=txt.slice(0,60000);if(!r.rfiPath)r.rfiPath=f.name;logR(r,'RFI document uploaded',f.name);t.value='';saveRfi(r);render();return}
   if(t.id==='up'&&r){for(const f of t.files){let x='';try{x=(await extractFile(f)).text}catch(err){toast(err.message||'Could not read '+f.name);continue}const id='u'+uid();(r.extra=r.extra||[]).push({id,folder:'misc',kind:'other',name:f.name,meta:'Added to this bid · '+Math.max(1,Math.round(f.size/1024))+' KB',text:x.slice(0,60000)});r.sel.push(id);logR(r,'File added',f.name)}t.value='';saveRfi(r);render();return}
