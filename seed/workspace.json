@@ -1,0 +1,141 @@
+{
+ "company": "Northwind Federal Solutions",
+ "sector": "Government — federal",
+ "shape": "levels",
+ "flatAll": false,
+ "setup": true,
+ "createdAt": 1796527976985,
+ "paths": {},
+ "people": [
+  {
+   "id": "p1",
+   "name": "Laura Bennett",
+   "title": "VP, Federal Programs",
+   "parent": null,
+   "access": "",
+   "email": "laura.bennett@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p2",
+   "name": "Rajesh Kumar",
+   "title": "Delivery Manager",
+   "parent": "p1",
+   "access": "",
+   "email": "rajesh.kumar@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p3",
+   "name": "Amir Hassan",
+   "title": "Manager, Modernization",
+   "parent": "p2",
+   "access": "",
+   "email": "amir.hassan@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p4",
+   "name": "Shamir Ali",
+   "title": "Team Lead, Teams A and B",
+   "parent": "p3",
+   "access": "",
+   "email": "shamir.ali@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p5",
+   "name": "Manoj Pillai",
+   "title": "Developer, Team A",
+   "parent": "p4",
+   "access": "",
+   "email": "manoj.pillai@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p6",
+   "name": "Anjali Rao",
+   "title": "Developer, Team B",
+   "parent": "p4",
+   "access": "",
+   "email": "anjali.rao@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p7",
+   "name": "Daniel Brooks",
+   "title": "Team Lead, Teams C and D",
+   "parent": "p3",
+   "access": "",
+   "email": "daniel.brooks@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p8",
+   "name": "Omar Haddad",
+   "title": "Developer, Team C",
+   "parent": "p7",
+   "access": "",
+   "email": "omar.haddad@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p9",
+   "name": "Grace Liu",
+   "title": "Developer, Team D",
+   "parent": "p7",
+   "access": "",
+   "email": "grace.liu@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p10",
+   "name": "Sofia Martinez",
+   "title": "Manager, Data and Security",
+   "parent": "p2",
+   "access": "",
+   "email": "sofia.martinez@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p11",
+   "name": "Ethan Cole",
+   "title": "Team Lead, Team E",
+   "parent": "p10",
+   "access": "",
+   "email": "ethan.cole@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p12",
+   "name": "Mia Wong",
+   "title": "Developer, Team E",
+   "parent": "p11",
+   "access": "",
+   "email": "mia.wong@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  },
+  {
+   "id": "p13",
+   "name": "Lucas Silva",
+   "title": "Developer, Team E",
+   "parent": "p11",
+   "access": "",
+   "email": "lucas.silva@northwind.example",
+   "claude": null,
+   "tokenLimit": null
+  }
+ ]
+}

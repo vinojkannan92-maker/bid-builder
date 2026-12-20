@@ -1,0 +1,282 @@
+[
+ {
+  "id": "r1",
+  "folder": "resumes",
+  "name": "Ravi_Kumar_Architect.pdf",
+  "kind": "resume",
+  "meta": "Solutions Architect · 14 yrs",
+  "text": "Ravi Kumar — Solutions Architect. 14 years Java. Led a $5M modernization for a federal benefits agency: 60 monolith modules split into Spring Boot services, delivered in 5 months (1 month early). Java 8→17 upgrade lead across 120 services. Production incident commander for 3 years (P1 MTTR cut 40%). AWS Solutions Architect Professional. Public Trust clearance (active)."
+ },
+ {
+  "id": "r2",
+  "folder": "resumes",
+  "name": "Priya_Nair_SrJava.docx",
+  "kind": "resume",
+  "meta": "Senior Java Developer · 9 yrs",
+  "text": "Priya Nair — Senior Java Developer. 9 years. Upgraded 40 microservices to Java 17 / Spring Boot 3, including javax→jakarta namespace migration and Hibernate 6. Built OpenRewrite recipes that automated 70% of code changes. Oracle Certified Professional Java SE 17. Public Trust (active)."
+ },
+ {
+  "id": "r3",
+  "folder": "resumes",
+  "name": "Marcus_Allen_DevOps.pdf",
+  "kind": "resume",
+  "meta": "DevSecOps Engineer · 8 yrs",
+  "text": "Marcus Allen — DevSecOps Engineer. 8 years. OpenShift 4 and Kubernetes; moved 50 services from VMs to containers. Jenkins to GitHub Actions pipelines with SAST/DAST gates. Supported FedRAMP Moderate ATO evidence collection. Certified Kubernetes Administrator, Red Hat Certified Specialist in OpenShift Administration. Secret clearance."
+ },
+ {
+  "id": "r4",
+  "folder": "resumes",
+  "name": "Elena_Torres_QA.pdf",
+  "kind": "resume",
+  "meta": "QA Automation Lead · 10 yrs",
+  "text": "Elena Torres — QA Automation Lead. 10 years. Built regression suites of 4,000+ automated API and UI tests (RestAssured, Selenium, Playwright). Contract testing with Pact for service upgrades. Performance testing with JMeter. ISTQB Advanced. No clearance listed."
+ },
+ {
+  "id": "r5",
+  "folder": "resumes",
+  "name": "Aisha_Bello_Security.pdf",
+  "kind": "resume",
+  "meta": "Security Engineer · 11 yrs",
+  "text": "Aisha Bello — Security Engineer. 11 years. NIST 800-53 control mapping and continuous monitoring for FedRAMP Moderate systems. Led dependency vulnerability remediation (Snyk, Dependabot). CISSP. Public Trust (active)."
+ },
+ {
+  "id": "r6",
+  "folder": "resumes",
+  "name": "David_Chen_Java.docx",
+  "kind": "resume",
+  "meta": "Java Developer · 4 yrs",
+  "text": "David Chen — Java Developer. 4 years, Java 8 and Spring MVC. Maintained internal reporting apps. Some exposure to Docker. No certifications listed. Clearance not stated."
+ },
+ {
+  "id": "c1",
+  "folder": "capabilities",
+  "name": "Company_Certifications.pdf",
+  "kind": "company",
+  "meta": "ISO 9001 · ISO 27001 · CMMI L3",
+  "text": "Northwind Federal Solutions holds ISO 9001:2015, ISO/IEC 27001:2022 and CMMI-DEV Maturity Level 3. Small business. SAM registered."
+ },
+ {
+  "id": "c2",
+  "folder": "past",
+  "name": "Past_Performance_2024.pdf",
+  "kind": "company",
+  "meta": "Past project record",
+  "text": "Past performance: Java 8→17 migration of 120 services for a federal benefits agency, $4.2M, delivered 3 weeks early, zero Sev-1 incidents at cutover; CPARS rating \"Exceptional\" for schedule and quality. Reusable migration toolkit (OpenRewrite recipes, test harness, OpenShift pipeline templates) retained from that project."
+ },
+ {
+  "id": "c3",
+  "folder": "capabilities",
+  "name": "Awards.pdf",
+  "kind": "company",
+  "meta": "Awards and recognition",
+  "text": "Northwind Federal Solutions: 2024 Agency Small Business Partner of the Year (awarded by the customer agency's small business office)."
+ },
+ {
+  "id": "j1",
+  "folder": "misc",
+  "name": "Holiday_Party_Plan.docx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Holiday party 2025: venue booked for Dec 12, catering for 45 people, Secret Santa limit $25."
+ },
+ {
+  "id": "j2",
+  "folder": "past",
+  "name": "Customer_Email_Thanks.txt",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Email from the agency program manager after the 2024 migration go-live: \"Your team finished the cutover over a weekend and our caseworkers never noticed. Fastest modernization we have run.\" Also notes the help desk received zero migration-related tickets in the first 30 days."
+ },
+ {
+  "id": "j3",
+  "folder": "misc",
+  "name": "Rate_Card_2026.xlsx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Fully burdened hourly rates 2026: Architect $185, Senior developer $150, Developer $120, DevSecOps $160, QA lead $135, Security engineer $165. Offshore/nearshore not allowed on federal work requiring Public Trust. Teaming partner Apex Testing Labs (small business) QA rate $95."
+ },
+ {
+  "id": "j4",
+  "folder": "templates",
+  "name": "Old_Proposal_Template_2019.docx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Generic proposal shell from 2019 with placeholder text, old company logo and an expired GSA schedule number."
+ },
+ {
+  "id": "j5",
+  "folder": "resumes",
+  "name": "Sam_Ortiz_Marketing.pdf",
+  "kind": "resume",
+  "meta": "Resume",
+  "text": "Sam Ortiz — Marketing Coordinator. 3 years. Social media campaigns, event planning, brochure design."
+ },
+ {
+  "id": "r7",
+  "folder": "resumes",
+  "name": "Nina_Patel_Java.pdf",
+  "kind": "resume",
+  "meta": "Java Developer · 6 yrs",
+  "text": "Nina Patel — Java Developer. 6 years. Spring Boot 2 and 3 microservices. Led an internal pilot moving 6 services to Java 21 with virtual threads, cutting thread-pool memory 35%. Kafka, PostgreSQL. Public Trust (active)."
+ },
+ {
+  "id": "r8",
+  "folder": "resumes",
+  "name": "Kevin_Park_PMP.docx",
+  "kind": "resume",
+  "meta": "Program Manager · 15 yrs",
+  "text": "Kevin Park — Program Manager. 15 years. PMP, SAFe Program Consultant. Managed federal IT programs up to $12M; earned-value reporting to agency CORs. Ran the 2024 migration program's weekly status with the customer. Public Trust (active)."
+ },
+ {
+  "id": "r9",
+  "folder": "resumes",
+  "name": "Maria_Gonzalez_HealthData.pdf",
+  "kind": "resume",
+  "meta": "Healthcare Data Analyst · 7 yrs",
+  "text": "Maria Gonzalez — Healthcare Data Analyst. 7 years. HL7 FHIR interfaces, claims data, HIPAA compliance, Tableau dashboards for a state Medicaid program."
+ },
+ {
+  "id": "r10",
+  "folder": "resumes",
+  "name": "Tom_Bradley_CivilEng.pdf",
+  "kind": "resume",
+  "meta": "Civil Engineer · 12 yrs",
+  "text": "Tom Bradley, PE — Civil Engineer. 12 years. Highway and bridge design, DOT inspections, AutoCAD Civil 3D."
+ },
+ {
+  "id": "j6",
+  "folder": "misc",
+  "name": "Industry_Day_Notes_Nov2026.docx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Notes from the agency's Industry Day (Nov 2026) for this RFP: the CIO said their biggest fear is caseworker downtime during cutover; the last vendor's upgrade attempt in 2023 was rolled back after 2 outages. They want weekend cutovers and a rollback plan for every wave. Incumbent is a large business; agency wants more small-business participation."
+ },
+ {
+  "id": "j7",
+  "folder": "misc",
+  "name": "Teaming_Agreement_Apex_DRAFT.docx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "DRAFT teaming agreement between Northwind Federal Solutions (prime) and Apex Testing Labs (small business, sub). Apex to provide QA automation staff at $95/hr; Apex staff hold active Public Trust. Status: unsigned."
+ },
+ {
+  "id": "j8",
+  "folder": "capabilities",
+  "name": "Capability_Statement_2026.pdf",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Northwind Federal Solutions capability statement: 62 employees, founded 2014, small business (NAICS 541512). Core: application modernization, DevSecOps, cloud migration. GSA MAS contract active through 2029."
+ },
+ {
+  "id": "j9",
+  "folder": "misc",
+  "name": "Competitor_Notes.txt",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Notes on the incumbent (large business): high blended rates, staffed mostly with junior developers, 2023 rollback on this same platform. Two other small businesses expected to bid; neither has OpenShift past performance."
+ },
+ {
+  "id": "j10",
+  "folder": "misc",
+  "name": "Expense_Policy_2025.pdf",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Travel and expense policy: per diem rates, mileage reimbursement, receipts required over $25."
+ },
+ {
+  "id": "j11",
+  "folder": "misc",
+  "name": "Laptop_Inventory.xlsx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "IT asset list: 64 laptops, 12 due for refresh in Q2, 3 loaners."
+ },
+ {
+  "id": "j12",
+  "folder": "misc",
+  "name": "Employee_Benefits_Handbook.pdf",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Health, dental, 401(k) match 4%, PTO policy, parental leave."
+ },
+ {
+  "id": "j13",
+  "folder": "misc",
+  "name": "NDA_Template.docx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Mutual non-disclosure agreement template, blank."
+ },
+ {
+  "id": "j14",
+  "folder": "misc",
+  "name": "Marketing_Brochure_2022.pdf",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "2022 marketing brochure: \"Your partner in digital transformation\". Stock photos, generic service list, no figures."
+ },
+ {
+  "id": "j15",
+  "folder": "misc",
+  "name": "Team_Lunch_Orders.txt",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Friday lunch orders: 6 burritos, 4 salads, 2 vegetarian."
+ },
+ {
+  "id": "j16",
+  "folder": "past",
+  "name": "CPARS_Highway_Data_2022.pdf",
+  "kind": "company",
+  "meta": "Past project record",
+  "text": "CPARS 2022: state DOT traffic-data portal rebuild, $1.1M, rating \"Very Good\". Delivered on schedule."
+ },
+ {
+  "id": "j17",
+  "folder": "resumes",
+  "name": "Ravi_Kumar_Resume_OLD_2019.doc",
+  "kind": "resume",
+  "meta": "Resume",
+  "text": "Ravi Kumar — Senior Developer (2019 version). 7 years Java 8. Outdated: superseded by the current architect resume."
+ },
+ {
+  "id": "j18",
+  "folder": "capabilities",
+  "name": "SAM_Registration_Confirmation.pdf",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "SAM.gov registration active, renewal due March 2027. UEI on file. Small business size status: small under NAICS 541512."
+ },
+ {
+  "id": "j19",
+  "folder": "misc",
+  "name": "Org_Chart_2026.pptx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "CEO; VP Delivery; three practice leads (Modernization, DevSecOps, Data); HR; Finance; Contracts manager."
+ },
+ {
+  "id": "j20",
+  "folder": "capabilities",
+  "name": "Security_Plan_Excerpt_SSP.docx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Excerpt from the System Security Plan Northwind maintained for its 2024 customer: control inheritance from OpenShift platform, monthly vulnerability scans, POA&M closed within 30 days on average."
+ },
+ {
+  "id": "j21",
+  "folder": "misc",
+  "name": "Q3_Sales_Pipeline.xlsx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Pipeline list of 14 opportunities with stage and probability. Contains this RFP at 40% win probability."
+ },
+ {
+  "id": "t1",
+  "folder": "templates",
+  "name": "Northwind_Proposal_Template_2025.docx",
+  "kind": "other",
+  "meta": "Sample file",
+  "text": "Northwind standard proposal template (2025, current letterhead). Required section order: 1 Executive Summary, 2 Understanding of the Requirement, 3 Technical Approach, 4 Management Plan and Staffing, 5 Past Performance, 6 Compliance and Security, 7 Price. House style: lead every section with the customer benefit, keep sections under one page."
+ }
+]
