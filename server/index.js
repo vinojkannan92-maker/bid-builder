@@ -9,6 +9,7 @@ const auth = require('./auth');
 const claude = require('./claude');
 const { extractText } = require('./extract');
 const sharepoint = require('./sharepoint');
+const { FORMATS } = require('./export');
 
 // ---- startup checks
 const problems = [];
@@ -68,6 +69,10 @@ api.put('/workspace', auth.requireAdmin, (req, res) => {
   ws.admins = Array.isArray(ws.admins) ? ws.admins.map((e) => String(e).trim().toLowerCase()).filter(Boolean) : (prev && prev.admins) || [];
   if (!ws.admins.length && !cfg.adminEmails.length && !cfg.adminGroups.length) ws.admins = [req.user.email]; // keep the first admin
   if (ws.sharepoint && typeof ws.sharepoint === 'object') ws.sharepoint = { siteUrl: String(ws.sharepoint.siteUrl || '').trim(), drive: String(ws.sharepoint.drive || '').trim(), folders: ws.sharepoint.folders || {}, rfiFolder: String(ws.sharepoint.rfiFolder || '').trim(), lastSync: ws.sharepoint.lastSync || (prev && prev.sharepoint && prev.sharepoint.lastSync) || null };
+  if (ws.brand && typeof ws.brand === 'object') {
+    const logo = String(ws.brand.logo || '');
+    ws.brand = { color: /^#[0-9a-f]{6}$/i.test(ws.brand.color || '') ? ws.brand.color : '', accent: /^#[0-9a-f]{6}$/i.test(ws.brand.accent || '') ? ws.brand.accent : '', logo: /^data:image\/(png|jpe?g);base64,[A-Za-z0-9+/=]+$/.test(logo) && logo.length < 700000 ? logo : '' };
+  }
   ws.updatedAt = Date.now();
   store.setWorkspace(ws);
   store.audit(req.user.email, 'workspace_saved', `${ws.people.length} people`);
@@ -157,6 +162,20 @@ api.delete('/library/:id', auth.requireAdmin, (req, res) => { store.deleteLibrar
 api.post('/extract', upload.single('file'), wrap(async (req, res) => {
   if (!req.file) return res.status(400).json({ code: 'bad_request', message: 'No file.' });
   res.json({ name: req.file.originalname, size: req.file.size, text: (await extractText(req.file)).slice(0, 200000) });
+}));
+
+// ---- download a draft as PowerPoint / Word / PDF / Excel / HTML
+api.get('/rfis/:id/export/:format', wrap(async (req, res) => {
+  const u = req.user, r = store.getRfi(req.params.id), f = FORMATS[req.params.format];
+  if (!r || !A.canSee(u.ws, u, r)) return res.status(404).json({ code: 'not_found', message: 'Not found.' });
+  if (!f) return res.status(400).json({ code: 'bad_format', message: 'Unknown format.' });
+  if (!r.prop || !Array.isArray(r.prop.sections)) return res.status(409).json({ code: 'no_draft', message: 'There is no draft to download yet.' });
+  const buf = await f.fn(r, u.ws);
+  const name = (String(r.prop.title || r.name).replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'proposal') + '.' + f.ext;
+  store.audit(u.email, 'export_' + f.ext, r.name);
+  res.setHeader('Content-Type', f.mime);
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  res.send(buf);
 }));
 
 // ---- skip setup: start a drafting session right away

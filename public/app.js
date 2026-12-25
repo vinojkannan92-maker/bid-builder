@@ -14,7 +14,8 @@ Public Trust clearance required. Past performance on similar migrations is weigh
 
 
 let DOCS=[];
-const FORMAT=`Return only JSON with this shape:
+const FORMAT=`Write to production standard: as polished and specific as a top proposal team's work. If the answers name competitors, include a page (or a clear part of one) on why this company is the better choice, built only on facts from the files.
+Return only JSON with this shape:
 {"title":string,
  "sections":[{"title":string,"body":string,"evidence":[string],"chart"?:{"type":"pie"|"bar"|"line","title":string,"labels":[string],"values":[number],"unit":"$"|"%"|""}}],
    // 5-9 pages. If the folder has a current proposal template, follow its section order and style exactly; otherwise use the best-practice structure from the research.
@@ -194,6 +195,7 @@ function render(){
   a.innerHTML=h;
   if(V.view==='dash')drawTable();
   fitTree();
+  drawAsst();
   const c=$('chat');if(c)c.scrollTop=c.scrollHeight;
 }
 function fitTree(){const o=document.querySelector('.oc[data-fit]');if(!o)return;const w=o.parentElement;o.style.zoom=1;const f=(w.clientWidth-8)/o.scrollWidth;if(f<1)o.style.zoom=Math.max(.5,f)}
@@ -246,6 +248,11 @@ function setupView(){
   if(s.step===0)body=`<div class="card"><h2>Let's set up your workspace</h2><p class="hint">This is a one-time setup, about five minutes. You'll describe how your people are organized and add the bids you're working on. You can change any of it later.</p>
     <div class="grid2"><label>Company name<input type="text" id="co" data-in="ws.company" value="${esc(WS.company)}" placeholder="e.g. Northwind Federal Solutions"></label>
     <label>What sector do you bid in?<select data-ch="sector"><option value="">Choose a sector</option>${SECTORS.map(x=>`<option ${WS.sector===x?'selected':''}>${esc(x)}</option>`).join('')}</select></label></div>
+    <div class="grid2" style="margin-top:14px"><label>Company logo (PNG or JPG)<input type="file" accept="image/png,image/jpeg" data-logo="1" style="margin-top:6px"></label>
+    <label>Main colour<input type="color" data-ch="brand.color" value="${esc((WS.brand&&WS.brand.color)||'#0a2540')}" style="margin-top:6px;width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--deep)"></label>
+    <label>Accent colour<input type="color" data-ch="brand.accent" value="${esc((WS.brand&&WS.brand.accent)||'#ff5c8a')}" style="margin-top:6px;width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--deep)"></label></div>
+    ${WS.brand&&WS.brand.logo?`<div class="row"><img src="${esc(WS.brand.logo)}" alt="Company logo" style="max-height:56px;max-width:220px;background:#fff;padding:8px 12px;border-radius:8px"><button class="sm" data-act="rmLogo">Remove logo</button></div>`:''}
+    <p class="sample">Used on every PowerPoint, Word, PDF, Excel and HTML file the app makes.</p>
     <p class="sample" style="margin-top:6px">Claude adapts its questions, wording and compliance checks to the sector: FAR and clearances for federal work, HIPAA for healthcare, bonding and safety for construction, regulatory controls for banking.</p>
     <p class="lbl" style="margin-top:18px">How are the people who work on bids organized?</p>
     <div class="shapes">${[['team','Just a team','Everyone works side by side, no one in charge'],['lead','A team with a lead','One person leads, the rest report to them'],['levels','Several levels','Leads, managers and so on, up to the top'],['unsure','Not sure','Answer a few questions and we\'ll build it']].map(x=>`<button data-act="shape" data-v="${x[0]}" class="${WS.shape===x[0]?'on':''}" aria-pressed="${WS.shape===x[0]}"><b>${x[1]}</b><span>${x[2]}</span></button>`).join('')}</div>
@@ -458,13 +465,25 @@ function rfiView(){
   ${V.tab==='work'?workTab(r,ed):V.tab==='versions'?versionsTab(r,ed):activityTab(r)}`;
 }
 
+/* ---------- document kinds and outputs ---------- */
+const KINDS={bid:{label:'Bid / RFI response',noun:'bid',doc:'RFI document',ask:'Where\'s the client\'s RFI document? Give me its location, and paste or upload the text so I can read it.'},
+  sow:{label:'SOW / fixed-bid proposal',noun:'deal',doc:'client request or scope notes',ask:'Tell me about the deal: who the client is, what they want done, how big it is (for example, 50 applications), the budget and the timeline. Paste or upload anything you have, such as the client\'s request, emails or scope notes.'},
+  custom:{label:'Something else',noun:'document',doc:'source material',ask:'Tell me what you need to make and who it\'s for, then paste or upload any material I should use.'}};
+const OUTS=[['pptx','PowerPoint'],['docx','Word'],['pdf','PDF'],['xlsx','Excel'],['html','Web page (HTML)']];
+const kindOf=r=>KINDS[r.kind]?r.kind:'bid';
+function kindGuide(r){const k=kindOf(r);
+  if(k==='sow')return `DOCUMENT TYPE: Statement of Work / fixed-bid proposal, from the bidder to the client.
+Use these pages (merge or skip ones that don't apply): Executive summary; Our understanding of your goals; Scope (in scope and out of scope, with counts such as number of applications); Approach and phases; Deliverables and milestones; Timeline (with a chart); Team and roles (from the resumes); Fixed price and payment schedule (with a cost breakdown chart); Assumptions and dependencies; Risks and how we handle them; Acceptance criteria; Why us (past results, awards, reputation from the files). Use "pricing" for the fixed-price levers. "compliance" may list the client's stated requirements.`;
+  if(k==='custom')return `DOCUMENT TYPE: ${r.kindNote||'a business document'}. Choose the pages that best fit this document and audience; keep the same JSON shape.`;
+  return 'DOCUMENT TYPE: Bid / RFI response.';}
+
 /* ---------- workspace ---------- */
 function allDocs(r){return DOCS.concat(r.extra||[])}
 function syncSel(r){if(!r.seen)r.seen=(r.sel||[]).slice();const seen=new Set(r.seen);let ch=false;for(const d of DOCS)if(!seen.has(d.id)){r.seen.push(d.id);(r.sel=r.sel||[]).push(d.id);ch=true}const ids=new Set(allDocs(r).map(d=>d.id));const before=(r.sel||[]).length;r.sel=(r.sel||[]).filter(id=>ids.has(id));if(ch||r.sel.length!==before)saveRfi(r,900)}
 function docsText(r){return allDocs(r).filter(d=>(r.sel||[]).includes(d.id)).map(d=>`--- FILE: ${d.name}\n${d.text}`).join('\n\n')}
 const money=r=>({ceiling:num(r.money?.ceiling),price:num(r.money?.price),margin:num(r.money?.margin)||15});
 function qaText(r){return (r.qa||[]).filter(x=>x.a&&x.a.trim()).map(x=>`Q: ${x.q}\nA: ${x.a}`).join('\n')||'(no answers given)'}
-function ctx(r){const m=money(r),o=person(r.owner);return `SECTOR: ${WS.sector||'not specified'} (use this sector's terminology, evaluation norms and compliance rules)\nBIDDER: ${WS.company||'the company'} · bid owner ${o?o.name+' ('+(o.title||'')+')':'unassigned'} · deadline ${r.deadline||'not set'}\n\nBID: ${r.name} for ${r.customer||'the customer'}\n\nBID REQUIREMENT:\n${r.req}\n\nANSWERS TO CLARIFYING QUESTIONS:\n${qaText(r)}\n\nPRICING: government estimate ${m.ceiling?usd(m.ceiling):'not given'}; ${m.price?'price the team is considering '+usd(m.price):'no price chosen yet, suggest one'}; margin needed ${m.margin}%.\n\nOUTSIDE RESEARCH (from web search):\n${r.research?JSON.stringify(r.research):'none available'}\n\nFOLDER (${r.folder||''}):\n${docsText(r)}`}
+function ctx(r){const m=money(r),o=person(r.owner);return `${kindGuide(r)}\nWANTED AS: ${(r.outputs||['pptx']).map(x=>(OUTS.find(o=>o[0]===x)||[x,x])[1]).join(', ')} (write pages that read well as slides and as a document: a clear key message first, then short paragraphs or bullets)\nSECTOR: ${WS.sector||'not specified'} (use this sector's terminology, evaluation norms and compliance rules)\nBIDDER: ${WS.company||'the company'} · bid owner ${o?o.name+' ('+(o.title||'')+')':'unassigned'} · deadline ${r.deadline||'not set'}\n\nBID: ${r.name} for ${r.customer||'the customer'}\n\nBID REQUIREMENT:\n${r.req}\n\nANSWERS TO CLARIFYING QUESTIONS:\n${qaText(r)}\n\nPRICING: government estimate ${m.ceiling?usd(m.ceiling):'not given'}; ${m.price?'price the team is considering '+usd(m.price):'no price chosen yet, suggest one'}; margin needed ${m.margin}%.\n\nOUTSIDE RESEARCH (from web search):\n${r.research?JSON.stringify(r.research):'none available'}\n\nFOLDER (${r.folder||''}):\n${docsText(r)}`}
 
 function workTab(r,ed){
   const o=person(r.owner);
@@ -480,19 +499,25 @@ function workTab(r,ed){
   return ban+steps+draftStep(r,ed);
 }
 function gapLine(r){const m=money(r);return m.ceiling&&m.price?`Planned price ${usd(m.price)} against ${usd(m.ceiling)} (${Math.round((1-m.price/m.ceiling)*100)}% under), keeping ${m.margin}% margin. Claude will test whether that's realistic.`:m.ceiling?`Claude will suggest a realistic price under ${usd(m.ceiling)} that keeps your ${m.margin}% margin, and show where each saving comes from.`:''}
-function reqStep(r,ed){const dis=ed?'':'disabled';
-  return `<div class="card"><div class="chat" style="max-height:none"><div class="msg ai"><small>Claude</small>Hi ${esc(ME.name.split(' ')[0])}. Where's the client's RFI document for <b>${esc(r.name)}</b>? Give me its location, and paste or upload the text so I can read it.</div></div>
-  <div class="grid2" style="margin-top:8px"><label>RFI document location<input type="text" data-in="r.rfiPath" value="${esc(r.rfiPath||'')}" placeholder="e.g. SharePoint › RFIs › ${esc(r.name)}.pdf" ${dis}></label></div>
-  <label class="lbl" style="margin-top:12px">RFI text<textarea rows="8" data-in="r.req" aria-label="RFI text" style="margin-top:6px" ${dis}>${esc(r.req||'')}</textarea></label>
+function reqStep(r,ed){const dis=ed?'':'disabled',K=KINDS[kindOf(r)],outs=r.outputs||['pptx'];
+  return `<div class="card"><h2>What are you making?</h2>
+  <div class="chips" style="margin-top:8px">${Object.entries(KINDS).map(([k,v])=>`<button data-act="kind" data-v="${k}" class="${kindOf(r)===k?'on':''}" aria-pressed="${kindOf(r)===k}" ${dis}>${esc(v.label)}</button>`).join('')}</div>
+  ${kindOf(r)==='custom'?`<label class="lbl" style="margin-top:10px">Describe it<input type="text" data-in="r.kindNote" value="${esc(r.kindNote||'')}" placeholder="e.g. Capability briefing for a new client, 10 slides" ${dis}></label>`:''}
+  <p class="lbl" style="margin-top:16px">Deliver it as (pick any)</p>
+  <div class="chips" style="margin-top:6px">${OUTS.map(([k,n])=>`<button data-act="outfmt" data-v="${k}" class="${outs.includes(k)?'on':''}" aria-pressed="${outs.includes(k)}" ${dis}>${esc(n)}</button>`).join('')}</div>
+  <p class="sample" style="margin-top:6px">Every format uses your company logo and colours${WS.brand&&WS.brand.logo?'':' (no logo yet: '+(MEINFO.isAdmin?'add one in Setup → Company':'ask an admin to add one')+')'}. You can download any format later too.</p></div>
+  <div class="card"><div class="chat" style="max-height:none"><div class="msg ai"><small>Claude</small>Hi ${esc(ME.name.split(' ')[0])}. ${esc(K.ask)}</div></div>
+  <div class="grid2" style="margin-top:8px"><label>${kindOf(r)==='bid'?'RFI document location':'Where the material lives (optional)'}<input type="text" data-in="r.rfiPath" value="${esc(r.rfiPath||'')}" placeholder="e.g. SharePoint › RFIs › ${esc(r.name)}.pdf" ${dis}></label></div>
+  <label class="lbl" style="margin-top:12px">${kindOf(r)==='bid'?'RFI text':'Tell me about it'}<textarea rows="8" data-in="r.req" aria-label="${esc(K.doc)}" style="margin-top:6px" ${dis}>${esc(r.req||'')}</textarea></label>
   ${ed?`<div class="drop">Or upload it (PDF, Word, text): <input type="file" id="rfiup" accept=".pdf,.docx,.txt,.md"></div>`:''}
   ${ed&&MEINFO.sharepoint?`<div class="row"><button class="sm" data-act="spLink">Fetch from the SharePoint link above</button>${WS.sharepoint&&WS.sharepoint.rfiFolder?'<button class="sm" data-act="spPick">Pick from the SharePoint RFI folder</button>':''}</div>${V.spFiles?`<div class="list" style="margin-top:10px;max-height:260px;overflow:auto">${V.spFiles.length?V.spFiles.map((f,i)=>`<div class="li"><span><b>${esc(f.name)}</b><br><small>${esc(f.path||'/')} · ${esc(fts(Date.parse(f.modified)))}</small></span><button class="sm" data-act="spLoad" data-i="${i}">Use this</button></div>`).join(''):'<p class="hint">No readable files in the RFI folder.</p>'}</div>`:''}<div class="status" id="spst"></div>`:''}
-  <div class="money"><label>Government estimate or ceiling ($)<input type="text" inputmode="decimal" data-in="r.ceiling" value="${esc(r.money?.ceiling||'')}" ${dis}></label><label>Our price ($), optional<input type="text" inputmode="decimal" data-in="r.price" value="${esc(r.money?.price||'')}" placeholder="Leave blank for Claude to suggest" ${dis}></label><label>Margin we need (%)<input type="text" inputmode="decimal" data-in="r.margin" value="${esc(r.money?.margin||'15')}" ${dis}></label><div class="gap" id="gap">${esc(gapLine(r))}</div></div>
+  <div class="money"><label>${kindOf(r)==='bid'?'Government estimate or ceiling ($)':'Client budget or target ($), if known'}<input type="text" inputmode="decimal" data-in="r.ceiling" value="${esc(r.money?.ceiling||'')}" ${dis}></label><label>Our price ($), optional<input type="text" inputmode="decimal" data-in="r.price" value="${esc(r.money?.price||'')}" placeholder="Leave blank for Claude to suggest" ${dis}></label><label>Margin we need (%)<input type="text" inputmode="decimal" data-in="r.margin" value="${esc(r.money?.margin||'15')}" ${dis}></label><div class="gap" id="gap">${esc(gapLine(r))}</div></div>
   ${ed?`<div class="row"><button class="go" data-act="toQ">Next: Claude's questions</button>${!r.req?`<button data-act="sampleReq">Use the sample RFI</button>`:''}</div>`:''}<div class="status" id="st1"></div></div>`}
 function qaStep(r,ed){const dis=ed?'':'disabled';
-  return `<div class="card"><h2>Claude's questions about this bid</h2><p class="hint">Answer what you can and skip the rest. These shape what Claude looks for in the folder and how it prices the bid.</p>
+  return `<div class="card"><h2>Claude's questions about this ${esc(KINDS[kindOf(r)].noun)}</h2><p class="hint">Answer what you can and skip the rest. These shape what Claude looks for in the folder and how it prices the bid.</p>
   <div class="qa">${(r.qa||[]).map((x,i)=>`<label><b>${i+1}. ${esc(x.q)}</b><textarea rows="2" data-in="qa" data-i="${i}" placeholder="Your answer, or leave blank" ${dis}>${esc(x.a||'')}</textarea></label>`).join('')}</div>
 
-  ${ed?`<div class="row"><button data-act="wsBack" data-v="0">Back</button><button data-act="fillQa">Fill sample answers</button><button class="go" data-act="toFolder">Next: choose the folder</button></div>`:''}</div>`}
+  ${ed?`<div class="row"><button data-act="wsBack" data-v="0">Back</button><button data-act="moreQ">Ask me more questions</button><button data-act="fillQa">Fill sample answers</button><button class="go" data-act="toFolder">Next: choose the folder</button></div><p class="sample">"Ask me more questions" reads your answers and asks follow-ups on anything still unclear.</p>`:''}</div>`}
 function folderStep(r,ed){
   if(ed)syncSel(r);
   const docs=allDocs(r),fileHTML=d=>`<div class="file" data-f="${esc(d.id)}"><div class="ic ${d.kind==='company'?'cert':d.kind==='other'?'oth':''}">${d.kind==='company'?'CERT':d.kind==='other'?'FILE':'CV'}</div><div><b>${esc(d.name)}</b><small>${esc(d.meta)}</small></div><label><input type="checkbox" data-ch="sel" data-id="${esc(d.id)}" ${(r.sel||[]).includes(d.id)?'checked':''} aria-label="Include ${esc(d.name)}" ${ed?'':'disabled'}></label></div>`;
@@ -527,9 +552,12 @@ function draftStep(r,ed){
   ${ed?`<textarea id="ask" rows="3" placeholder="e.g. Too much detail on page 3, cut it to 3 bullets" aria-label="Change request"></textarea><div class="chips" style="margin-top:8px">${['Cut every page to the key points','Add a risks and mitigation page','Make the tone more confident','Add a delivery timeline page','Explain the price in more detail'].map(c=>`<button data-act="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><div class="row"><button class="go" data-act="send">Send</button></div>`:''}</div>`;
   const ag=r.agents,agl=(n,x)=>x&&(x.picks||[]).length?`<b style="font-size:13px;color:var(--sky)">${n}</b><ul class="ul">${x.picks.map(p=>`<li><b>${esc(p.file)}</b>: ${esc(p.why)}</li>`).join('')}</ul>`:'';
   const agents=ag?`<div class="card"><h2>How the agents built this</h2>${ag.analysis&&ag.analysis.summary?`<p style="font-size:15px;margin:6px 0 10px"><b>RFI agent:</b> ${esc(ag.analysis.summary)}</p>`:''}<details><summary style="cursor:pointer;color:var(--sky);font-size:14px">What each agent picked</summary><div style="margin-top:8px">${agl('Resume agent',ag.resumes)}${agl('Past performance agent',ag.past)}${agl('Capabilities agent',ag.caps)}</div></details></div>`:'';
+  const outs=r.outputs||['pptx'],order=OUTS.slice().sort((a,b)=>(outs.includes(b[0])?1:0)-(outs.includes(a[0])?1:0));
+  const dlc=`<div class="card"><h2>Download</h2><p class="hint">In your company's logo and colours.${WS.brand&&WS.brand.logo?'':' No logo yet.'}</p><div class="row" style="margin-top:0">${order.map(([k,n])=>`<button class="${outs.includes(k)?'go':''} sm" data-act="export" data-v="${k}">${esc(n)}</button>`).join('')}</div>
+  ${MEINFO.isAdmin&&!(WS.brand&&WS.brand.logo)?`<div class="drop">Add the company logo (PNG or JPG): <input type="file" accept="image/png,image/jpeg" data-logo="1"></div>`:''}<div class="status" id="exst"></div></div>`;
   const flow=ed?`<div class="card"><h2>Next step</h2><p class="hint">Move the bid along when the draft is ready.</p><div class="row">${r.status!=='In review'&&r.status!=='Submitted'?'<button data-act="setStatus" data-v="In review">Send for review</button>':''}${r.status!=='Submitted'?'<button class="go" data-act="setStatus" data-v="Submitted">Mark as submitted</button>':''}<button data-act="dl">Download session file</button><button data-act="redo">Start the draft over</button></div><div class="status" id="dlst"></div></div>`:'';
   return `<div class="dkpis">${kp.map(k=>`<div class="${k[2]?'hot':''}"><small>${k[0]}</small><b>${esc(k[1])}</b></div>`).join('')}</div>
-  <div class="work"><div id="pages">${pagesHTML(p,r,ed,false)}${ed?'<div class="row"><button data-act="addp">Add a page…</button></div>':''}</div><aside>${chk}${chat}${why}${agents}${price}<div class="card"><h2>Claude's suggestions</h2>${sug||'<p class="hint">No suggestions.</p>'}</div>${out}${scan}${flow}</aside></div>`;
+  <div class="work"><div id="pages">${pagesHTML(p,r,ed,false)}${ed?'<div class="row"><button data-act="addp">Add a page…</button></div>':''}</div><aside>${dlc}${chk}${chat}${why}${agents}${price}<div class="card"><h2>Claude's suggestions</h2>${sug||'<p class="hint">No suggestions.</p>'}</div>${out}${scan}${flow}</aside></div>`;
 }
 
 /* ---------- versions & activity ---------- */
@@ -566,10 +594,28 @@ $('mnote').addEventListener('input',e=>{Q.note=e.target.value;drawQ()});
 const errText=e=>e&&e.code==='rate_limited'?'Claude is busy right now. Wait a minute and try again.':e&&e.code==='not_granted'?'Claude access was not allowed for this page.':(e&&e.message)||'Something went wrong. Try again.';
 
 /* ---------- Claude calls ---------- */
+const Q_RULES=`Ask like an experienced capture manager preparing to win against large competitors. Cover, where the text doesn't already answer it:
+- the client, their real goal and pain points, and the decision makers;
+- the technical specifics of THIS kind of work. For example, for a system-of-record or data migration: source and target platforms and versions, number of applications or interfaces, data volumes, downtime and cutover rules, integration points, testing and parallel runs. For other kinds of work, the equivalent specifics;
+- how the client will choose (price, technical, past performance) and the contract type;
+- who else is bidding (for example large system integrators) and what this company can do better: speed, senior people, price, niche expertise, references;
+- staffing, locations, clearances or certifications required;
+- budget, timeline and anything already promised to the client.
+Make each question specific and answerable in a sentence or two. Never ask what the text already answers.`;
+async function moreQuestions(r){
+  if(!sample){noAccess();return}
+  showOv(['Reading your answers','Finding what\'s still unclear'],'Claude is preparing follow-up questions',false);
+  try{const x=await sample.json(`${Q_RULES}\n\nYou already asked the questions below and got these answers. Ask 3-6 FOLLOW-UP questions about what is still unclear, vague or missing, going deeper on the technical specifics and on how to beat the competition. Don't repeat earlier questions. Return only JSON {"questions":[string]}.\n\n${kindGuide(r)}\nWHAT THE USER GAVE:\n${r.req}\n\nQUESTIONS AND ANSWERS SO FAR:\n${(r.qa||[]).map(x=>'Q: '+x.q+'\nA: '+(x.a||'(no answer)')).join('\n')}`,{modelTier:'default',purpose:'questions_more',rfiId:r.id});
+    const qs=(x&&x.questions||[]).filter(q=>typeof q==='string').slice(0,8);hideOv();
+    if(!qs.length){toast('Claude has no more questions. You can move on.');return}
+    r.qa=(r.qa||[]).concat(qs.map(q=>({q,a:''})));logR(r,'Claude asked follow-up questions',qs.join(' | '),'Claude');saveRfi(r);render();
+    setTimeout(()=>{const t=document.querySelector('[data-in=qa][data-i="'+(r.qa.length-qs.length)+'"]');if(t){t.scrollIntoView({block:'center'});t.focus()}},50)}
+  catch(e){hideOv();toast(errText(e))}
+}
 async function askQuestions(r){
   let qs=null;
-  if(sample){showOv(['Reading the requirement','Working out what to ask'],'Claude is reading the bid',false);
-    try{const x=await sample.json(`You are an experienced capture manager. Read this bid requirement and write the 6-10 questions you most need answered to win it: the customer and their pain points, how proposals are scored, set-aside and competition, incumbent, contract type, staffing and clearances, pricing, and anything specific to this kind of work and to the ${WS.sector||'client'} sector. Don't ask what the requirement already answers. Return only JSON {"questions":[string]}.\n\nBID: ${r.name} for ${r.customer}\nREQUIREMENT:\n${r.req}`,{modelTier:'default',purpose:'questions',rfiId:r.id});qs=(x&&x.questions||[]).filter(q=>typeof q==='string').slice(0,12)}
+  if(sample){showOv(['Reading what you gave me','Working out what to ask'],'Claude is getting to know the '+KINDS[kindOf(r)].noun,false);
+    try{const x=await sample.json(`${Q_RULES}\n\nWrite the 6-10 most important questions. Return only JSON {"questions":[string]}.\n\n${kindGuide(r)}\nSECTOR: ${WS.sector||'not given'}\nCOMPANY: ${WS.company||'not given'}\nTITLE: ${r.name} for ${r.customer||'the client'}\nWHAT THE USER GAVE:\n${r.req}`,{modelTier:'default',purpose:'questions',rfiId:r.id});qs=(x&&x.questions||[]).filter(q=>typeof q==='string').slice(0,12)}
     catch(e){hideOv();toast(errText(e));return}
     hideOv()}
   else{noAccess();return}
@@ -626,7 +672,7 @@ async function generate(r){
     [['Resume agent',rs],['Past performance agent',pp],['Capabilities agent',cp]].forEach(([n,x])=>logR(r,n,x?`Picked ${(x.picks||[]).map(p=>p.file).join(', ')||'nothing'}; skipped ${(x.skipped||[]).length}`:'Did not finish','Claude'));
     if(rsch)logR(r,'Research agent',`${(rsch.precedents||[]).length} similar awards, ${(rsch.practices||[]).length} best practices, ${(rsch.certs||[]).length} certifications found on the web`,'Claude');
     setStage(5);
-    const p=await sample.json(`You are the lead proposal agent. Your specialist agents have analysed the RFI and searched the bid library; their findings are below. Use them, check them against the files, follow the response template in the library, and draft a winning proposal with a realistic price.\n\nAGENT FINDINGS:\n${JSON.stringify(r.agents)}\n\n${ctx(r)}\n\n${FORMAT}`,{modelTier:'complex',purpose:'draft',rfiId:r.id});
+    const p=await sample.json(`You are the lead proposal agent for a small company competing against much larger firms. Your specialist agents have analysed the request and searched the company's library; their findings are below. Use them, check them against the files, follow the response template in the library, and draft a winning proposal with a realistic price.\n\nAGENT FINDINGS:\n${JSON.stringify(r.agents)}\n\n${ctx(r)}\n\n${FORMAT}`,{modelTier:'complex',purpose:'draft',rfiId:r.id});
     if(!p||!Array.isArray(p.sections))throw {message:'The draft came back empty. Try again.'};
     setStage(6);await factCheck(r,p);r.prop=p;(r.chat=r.chat||[]).push({r:'ai',t:'Draft is ready for your review. Tell me what to change, or click a suggestion to apply it.'});ok=true;
   }catch(e){toast(errText(e),6000)}
@@ -640,7 +686,7 @@ async function revise(r,instr,kind){
   if(!sample){r.chat.push({r:'ai',t:CL.message||'You don\'t have Claude access, so I can\'t rewrite the draft. You can still edit any page by clicking its text.'});saveRfi(r);render();noAccess();return}
   saveRfi(r);render();showOv(STAGES_REV,'Claude is updating the draft',true);
   try{
-    const x=await sample.json(`You are revising a bid proposal. Apply the instruction to the draft and return the full updated draft.\n\n${ctx(r)}\n\nCURRENT DRAFT (JSON):\n${JSON.stringify(r.prop)}\n\nINSTRUCTION FROM ${meName()}: ${instr}\n\n${FORMAT}\nAlso add "reply": one or two sentences telling the user what you changed. Refresh suggestions and rationale so they fit the new draft.`,{modelTier:'complex',purpose:'revise',rfiId:r.id});
+    const x=await sample.json(`You are revising a proposal document. Apply the instruction to the draft and return the full updated draft.\n\n${ctx(r)}\n\nCURRENT DRAFT (JSON):\n${JSON.stringify(r.prop)}\n\nINSTRUCTION FROM ${meName()}: ${instr}\n\n${FORMAT}\nAlso add "reply": one or two sentences telling the user what you changed. Refresh suggestions and rationale so they fit the new draft.`,{modelTier:'complex',purpose:'revise',rfiId:r.id});
     if(!x||!Array.isArray(x.sections))throw {message:'No update came back. Try again.'};
     const reply=x.reply||'Done.';delete x.reply;['rationale','team','pricing','folder_scan','compliance','outside'].forEach(k=>{if(!x[k])x[k]=r.prop[k]});
     await factCheck(r,x);r.prop=x;r.chat.push({r:'ai',t:reply});addVersion(r,instr,reply,meName());
@@ -685,7 +731,58 @@ async function download(r){
   const url=URL.createObjectURL(new Blob([html],{type:'text/html'})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
   if(st)st.textContent='Downloaded '+name;
 }
+function shrinkLogo(f){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{const k=Math.min(1,800/img.width,300/img.height),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL('image/png');d.length>650000?rej(new Error('That logo is too large. Use a smaller image.')):res(d)};img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('That file is not a PNG or JPG image.'))};img.src=u})}
 async function extractFile(f){const fd=new FormData();fd.append('file',f);return call('POST','/api/extract',fd)}
+
+
+/* ---------- assistant (always available) ---------- */
+const ASST={open:false,msgs:[],busy:false};
+const ASST_HELP=`You are the built-in assistant of "Bid Builder", a web app where a company's team writes bid responses, SOWs and other proposals with Claude.
+What the app does: sign-in with company SSO; an org chart decides who sees which bids; Bids page (table, queue, deadlines); Pipeline (org-chart tree with deadline-health colours); Org chart; Usage (Claude tokens used and left). Each bid has 4 steps: 1) what you're making (bid, SOW, other), output formats, the client document; 2) Claude's interview questions (with "Ask me more questions"); 3) the library folders (resumes, capabilities, past performance, templates, SharePoint); 4) the draft: edit pages directly, ask for changes, apply suggestions, fact check, versions, downloads as PowerPoint, Word, PDF, Excel or HTML in the company's logo and colours. Admins run Setup (company, logo, org chart, CSV import, library, SharePoint, bids).
+Your jobs: answer questions about the app and about proposal writing; polish rough prompts into clear, specific instructions; suggest what to do next; and, when the user wants the current draft changed, write the exact instruction to apply.
+Be brief, friendly and concrete. Never invent facts about the company.
+Return only JSON {"reply":string,"polished":string,"apply":string}. "polished" = an improved version of the user's prompt when they ask to polish or improve wording, else "". "apply" = one precise change instruction for the current draft when the user asks for a change and a draft exists, else "".`;
+function asstContext(){
+  const r=V.view==='rfi'?R():null;let c=`USER: ${ME?ME.name+' ('+(ME.title||'')+')':''}${MEINFO.isAdmin?', admin':''}\nSCREEN: ${V.view}${V.view==='setup'?' step '+(V.su.step+1):''}\nCOMPANY: ${WS&&WS.company||''} · SECTOR: ${WS&&WS.sector||''}`;
+  if(r){c+=`\nOPEN ${KINDS[kindOf(r)].label.toUpperCase()}: ${r.name} for ${r.customer||'?'} · status ${r.status} · step ${(r.prop?4:(r.step||0)+1)} of 4 · deadline ${r.deadline||'none'}`;
+    if(r.prop)c+=`\nDRAFT v${r.ver||1} PAGES:\n`+(r.prop.sections||[]).map((x,i)=>`${i+1}. ${x.title}: ${String(x.body||'').slice(0,220).replace(/\n/g,' ')}`).join('\n');
+    const d=$('ask');if(d&&d.value.trim())c+=`\nTHE USER'S UNSENT PROMPT IN THE CHANGE BOX: ${d.value.trim()}`;}
+  if(V.view==='dash')c+=`\nBIDS VISIBLE: ${visible().length}`;
+  return c;
+}
+function drawAsst(){
+  let btn=$('asstBtn'),pan=$('asst');
+  if(!btn){document.body.insertAdjacentHTML('beforeend',`<button id="asstBtn" aria-controls="asst" aria-expanded="false"><span aria-hidden="true">✦</span> Ask Claude</button><div id="asst" role="dialog" aria-label="Claude assistant" hidden><div class="ah"><b>Claude assistant</b><small>Help, prompt polishing, quick changes</small><button class="sm" id="asstX" aria-label="Close assistant">✕</button></div><div class="am" id="asstM"></div><div class="chips" id="asstC"></div><div class="af"><textarea id="asstI" rows="2" placeholder="Ask anything, or paste a prompt to polish"></textarea><button class="go sm" id="asstS">Send</button></div></div>`);
+    btn=$('asstBtn');pan=$('asst');
+    btn.onclick=()=>{ASST.open=!ASST.open;drawAsst();if(ASST.open)setTimeout(()=>$('asstI').focus(),0)};
+    $('asstX').onclick=()=>{ASST.open=false;drawAsst();btn.focus()};
+    $('asstS').onclick=()=>asstSend($('asstI').value);
+    $('asstI').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();asstSend(e.target.value)}if(e.key==='Escape'){ASST.open=false;drawAsst();btn.focus()}});
+    $('asstC').addEventListener('click',e=>{const b=e.target.closest('button');if(b)asstSend(b.dataset.q)});
+    $('asstM').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const m=ASST.msgs[+b.dataset.i];const r=R();
+      if(b.dataset.a==='use'){const t=$('ask');if(t){t.value=m.polished;t.focus();toast('Polished prompt placed in the change box. Press Send when ready.')}else{navigator.clipboard&&navigator.clipboard.writeText(m.polished).then(()=>toast('Copied.')).catch(()=>{})}}
+      if(b.dataset.a==='apply'&&r&&r.prop){ASST.open=false;drawAsst();revise(r,m.apply,'Assistant change')}});
+  }
+  const show=!!(ME&&MEINFO&&['dash','rfi','org','pipe','usage','setup'].includes(V.view));
+  btn.hidden=!show||ASST.open;pan.hidden=!show||!ASST.open;btn.setAttribute('aria-expanded',ASST.open);
+  if(!show||!ASST.open)return;
+  const r=V.view==='rfi'?R():null;
+  $('asstM').innerHTML=(ASST.msgs.length?'':`<div class="msg ai">Hi ${esc(ME.name.split(' ')[0])}. I can explain any part of the app, polish a prompt before you send it, or suggest what to do next${r&&r.prop?', and make quick changes to this draft':''}.</div>`)+ASST.msgs.map((m,i)=>`<div class="msg ${m.r==='me'?'me':'ai'}">${esc(m.t)}${m.polished?`<div class="pol"><small>Polished prompt</small>${esc(m.polished)}<button class="sm" data-a="use" data-i="${i}">${$('ask')?'Use this prompt':'Copy'}</button></div>`:''}${m.apply&&r&&r.prop&&canEdit(r)?`<div class="pol"><small>Change to make</small>${esc(m.apply)}<button class="sm go" data-a="apply" data-i="${i}">Apply to the draft</button></div>`:''}</div>`).join('')+(ASST.busy?'<div class="msg ai">Thinking…</div>':'');
+  const chips=r&&r.prop?['Polish my prompt','What should I improve to win?','Make page 1 punchier']:r?['What should I answer here?','What should I do next?']:V.view==='setup'?['What do I need for this step?','How do I connect SharePoint?']:['What should I do next?','How do token limits work?'];
+  $('asstC').innerHTML=chips.map(q=>`<button data-q="${esc(q)}">${esc(q)}</button>`).join('');
+  const mm=$('asstM');mm.scrollTop=mm.scrollHeight;
+}
+async function asstSend(text){
+  text=String(text||'').trim();if(!text||ASST.busy)return;
+  if(!sample){ASST.msgs.push({r:'me',t:text},{r:'ai',t:CL.message||'You don\'t have Claude access.'});drawAsst();return}
+  const r=V.view==='rfi'?R():null;
+  ASST.msgs.push({r:'me',t:text});ASST.busy=true;$('asstI').value='';drawAsst();
+  const hist=ASST.msgs.slice(-12,-1).map(m=>(m.r==='me'?'USER: ':'ASSISTANT: ')+m.t).join('\n');
+  try{const x=await sample.json(`${ASST_HELP}\n\nCONTEXT:\n${asstContext()}\n\nCONVERSATION SO FAR:\n${hist||'(none)'}\n\nUSER: ${text}`,{modelTier:'default',purpose:'assistant',rfiId:r&&canEdit(r)?r.id:null});
+    ASST.msgs.push({r:'ai',t:(x&&x.reply)||'Done.',polished:(x&&x.polished)||'',apply:(x&&x.apply)||''})}
+  catch(e){ASST.msgs.push({r:'ai',t:errText(e)})}
+  ASST.busy=false;drawAsst();
+}
 
 /* ---------- events ---------- */
 function setupNext(to){
@@ -704,6 +801,17 @@ document.addEventListener('click',async e=>{
   switch(a){
   case 'nav':if(v==='usage')USAGE=null;V.view=v;V.rfi=null;V.newRfi=false;render();window.scrollTo(0,0);break;
   case 'reload':location.reload();break;
+  case 'kind':r.kind=v;logR(r,'Document type set',KINDS[v].label);saveRfi(r);render();break;
+  case 'outfmt':{const o=new Set(r.outputs||['pptx']);o.has(v)?o.delete(v):o.add(v);if(!o.size)o.add(v);r.outputs=OUTS.map(x=>x[0]).filter(k=>o.has(k));saveRfi(r,300);render();break}
+  case 'moreQ':await moreQuestions(r);break;
+  case 'export':{const st=$('exst');b.disabled=true;if(st){st.className='status';st.textContent='Building the file…'}
+    try{await (queues[r.id]||Promise.resolve());const res=await fetch('/api/rfis/'+encodeURIComponent(r.id)+'/export/'+v,{credentials:'same-origin'});
+      if(!res.ok){let m='Could not build the file.';try{m=(await res.json()).message||m}catch(_){}throw new Error(m)}
+      const blob=await res.blob(),cd=res.headers.get('Content-Disposition')||'',name=(/filename="([^"]+)"/.exec(cd)||[])[1]||('proposal.'+v);
+      const u=URL.createObjectURL(blob),a2=document.createElement('a');a2.href=u;a2.download=name;document.body.appendChild(a2);a2.click();a2.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+      logR(r,'Downloaded',(OUTS.find(x=>x[0]===v)||[v,v])[1]+': '+name);saveRfi(r);if(st)st.textContent='Downloaded '+name}
+    catch(err){if(st){st.className='status err';st.textContent=err.message}}b.disabled=false;break}
+  case 'rmLogo':WS.brand=WS.brand||{};WS.brand.logo='';saveWs(0);render();break;
   case 'goSetup':V.view='setup';V.su={step:0,cur:null,done:[],rootMode:false};render();window.scrollTo(0,0);break;
   case 'tpl':dlText(v==='people'?'org-chart-template.csv':'bids-template.csv',TPL[v]);break;
   case 'quick':{b.disabled=true;try{const x=await call('POST','/api/quickstart',{name:$('qs-name').value.trim(),title:$('qs-title').value.trim(),company:$('qs-co').value.trim(),sector:$('qs-sector').value,bid:$('qs-bid').value.trim(),deadline:$('qs-dl').value});WS=x.ws;await loadMe();await syncRfis(true);pickMe();V.view='rfi';V.rfi=x.rfiId;V.tab='work';render();window.scrollTo(0,0)}catch(err){b.disabled=false;$('qsst').textContent=err.message||'Could not start.'}break}
@@ -791,18 +899,21 @@ document.addEventListener('input',e=>{
   else if(r&&k==='r.req'){r.req=t.value;saveRfi(r,900)}
   else if(r&&k==='r.folder'){r.folder=t.value;saveRfi(r,900)}
   else if(r&&k==='r.rfiPath'){r.rfiPath=t.value;saveRfi(r,900)}
+  else if(r&&k==='r.kindNote'){r.kindNote=t.value;saveRfi(r,900)}
   else if(r&&/^r\.(ceiling|price|margin)$/.test(k)){r.money=r.money||{};r.money[k.slice(2)]=t.value;const g=$('gap');if(g)g.textContent=gapLine(r);saveRfi(r,900)}
   else if(r&&k==='qa'){r.qa[+t.dataset.i].a=t.value;saveRfi(r,900)}
 });
 document.addEventListener('change',async e=>{
   const t=e.target,k=t.dataset&&t.dataset.ch,r=R();
   if(t.dataset&&t.dataset.csv&&t.files[0]){const txt=await t.files[0].text();const n=t.dataset.csv==='people'?importPeople(txt):importBids(txt);toast(n?`${n} ${t.dataset.csv==='people'?'people':'bids'} imported.`:'No rows found. Check the column names against the template.',5000);t.value='';render();return}
+  if(t.dataset&&t.dataset.logo&&t.files[0]){try{WS.brand=WS.brand||{};WS.brand.logo=await shrinkLogo(t.files[0]);saveWs(0);toast('Logo saved. It will appear on every file the app makes.')}catch(err){toast(err.message||'Could not read that image.')}t.value='';render();return}
   if(t.dataset&&t.dataset.lib){const fd=new FormData();fd.append('folder',t.dataset.lib);for(const f of t.files)fd.append('files',f);try{const x=await call('POST','/api/library',fd);DOCS=DOCS.concat(x);toast(x.length+' file'+(x.length===1?'':'s')+' added.')}catch(err){toast(err.message||'Upload failed.')}t.value='';render();return}
   if(t.id==='rfiup'&&r&&t.files[0]){const f=t.files[0];let txt='';try{txt=(await extractFile(f)).text}catch(err){toast(err.message||'Could not read that file.');t.value='';return}r.req=txt.slice(0,60000);if(!r.rfiPath)r.rfiPath=f.name;logR(r,'RFI document uploaded',f.name);t.value='';saveRfi(r);render();return}
   if(t.id==='up'&&r){for(const f of t.files){let x='';try{x=(await extractFile(f)).text}catch(err){toast(err.message||'Could not read '+f.name);continue}const id='u'+uid();(r.extra=r.extra||[]).push({id,folder:'misc',kind:'other',name:f.name,meta:'Added to this bid · '+Math.max(1,Math.round(f.size/1024))+' KB',text:x.slice(0,60000)});r.sel.push(id);logR(r,'File added',f.name)}t.value='';saveRfi(r);render();return}
   if(!k)return;
   if(k==='flatAll'){WS.flatAll=t.checked;saveWs();render()}
   else if(k==='sector'){WS.sector=t.value;saveWs()}
+  else if(k==='brand.color'||k==='brand.accent'){WS.brand=WS.brand||{};WS.brand[k.slice(6)]=t.value;saveWs(300)}
   else if(k==='pclaude'){const p=person(t.dataset.id);if(p){p.claude=t.value==='on'?true:t.value==='off'?false:null;saveWs(0);toast('Saved. '+p.name+'\'s Claude access: '+(t.value||'default')+'.')}}
   else if(k==='p.parent'){const p=person(t.dataset.id);if(p){p.parent=t.value||null;saveWs();render()}}
   else if(k==='p.access'){const p=person(t.dataset.id);if(p){p.access=t.value;saveWs();render()}}

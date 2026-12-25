@@ -16,6 +16,8 @@ function respond(prompt, purpose, model) {
     case 'agent_past': value = agents.past; break;
     case 'agent_caps': value = agents.caps; break;
     case 'research': value = { precedents: [], practices: [], certs: [], talent: [] }; break;
+    case 'assistant': value = { reply: 'Mock mode: I can explain the app, polish your prompts and suggest changes once a Claude API key is added.', polished: /polish/i.test(prompt) ? 'Shorten the executive summary to four sentences that lead with our past performance, price and schedule.' : '', apply: '' }; break;
+    case 'questions_more': value = { questions: ['Which source and target technologies are in scope, and what versions?', 'How much data must be migrated, and what is the cutover window?', 'Which competitors are bidding, and how do you want to stand apart from them?'] }; break;
     case 'fact_check': value = { verified: 23, issues: [] }; break;
     case 'revise': value = Object.assign(draft, { reply: 'Mock mode: no real change was made. Connect a Claude API key for live revisions.' }); break;
     default: value = draft;

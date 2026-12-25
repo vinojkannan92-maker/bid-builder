@@ -28,6 +28,9 @@ The first time an admin signs in, the app offers two options:
   4. A lead agent writes the draft in the company's response template.
   5. A fact-check pass compares every claim with the library files.
   6. The reviewer gives feedback until they're happy. Each round is a new version.
+- **Any kind of document.** Bid / RFI responses, **SOWs and fixed-bid proposals**, or anything else you describe. Claude interviews the user first, in rounds: the client's goals, the technical specifics of this kind of work (for a system-of-record migration: platforms, versions, data volumes, cutover rules, and so on), how the client will choose, and **who else is bidding** and how to beat them. It asks follow-up questions until nothing important is unclear.
+- **Downloads in the company's brand.** Every draft downloads as **PowerPoint, Word, PDF, Excel or a web page (HTML)**, with the company logo and colours set once in Setup. Charts come out as native PowerPoint charts. The Excel file holds the numbers, with formulas for totals.
+- **Assistant, always open.** An "Ask Claude" button on every screen opens a side chat. It explains the app, polishes rough prompts before you send them, suggests what to do next, and can apply a change to the open draft with one click.
 - **Tracking.** A dashboard, a pipeline laid out as the org chart with deadline-health colours, a flow-chart org chart, a full activity log per bid (who, when, what changed, before and after), version history with the prompt behind each version, and a downloadable session file.
 - **Claude access and token budgets.** Admins decide who can use Claude and set a monthly token limit per person. Everyone sees their own usage and what's left; admins see the whole team.
 
@@ -223,6 +226,7 @@ Express server (server/)
    ├─ access.js   org-chart visibility rules (enforced on every request)
    ├─ claude.js   access + budget checks, calls Claude with the company key, logs usage
    ├─ sharepoint.js  Microsoft Graph: list folders, read files, resolve sharing links
+   ├─ export.js   drafts → PowerPoint (pptxgenjs), Word (docx), PDF (pdfkit), Excel (exceljs), HTML
    ├─ extract.js  PDF / Word / text → plain text for the agents
    └─ db.js       SQLite: workspace, bids, versions, library, usage, audit
    │
@@ -238,7 +242,7 @@ Claude API (api.anthropic.com)
 ## Roadmap ideas
 
 - Google Drive and Box connectors, and scheduled SharePoint syncs.
-- Export the final draft to Word using the company template.
+- Fill the company's own PowerPoint or Word master template (today the app applies the logo and colours to its own professional layouts).
 - Email or Teams alerts for deadlines and assignments.
 - Postgres option for large deployments.
 
