@@ -54,46 +54,32 @@ Users see their usage in the top bar and on the **Usage** page. Admins also see 
 
 For cost reporting on Anthropic's side, give this app its own workspace and API key in the Claude Console.
 
-## Quick start with Docker (demo, no Okta, no API key)
+## Quick start (any computer, one command)
 
 ```bash
-git clone https://github.com/vinojkannan92-maker/bid-builder.git && cd bid-builder
-printf 'SESSION_SECRET=%s\nAUTH_MODE=dev\nCLAUDE_MOCK=true\nCLAUDE_ACCESS_MODE=all\nADMIN_EMAILS=laura.bennett@northwind.example\n' "$(openssl rand -hex 32)" > .env
-docker compose up -d
-docker compose exec app npm run seed
-```
-
-Open http://localhost:3000 and pick a person. Laura Bennett is the admin.
-
-## Quick start without Docker (local demo, no Okta, no API key)
-
-```bash
-git clone https://github.com/<owner>/bid-builder.git
+git clone https://github.com/vinojkannan92-maker/bid-builder.git
 cd bid-builder
-npm install
-cp .env.example .env
+./start.sh          # Mac or Linux
 ```
 
-Edit `.env`:
+On **Windows**, double-click **`start.cmd`**. On a **Mac**, you can also double-click **`start.command`** in Finder.
 
-```env
-SESSION_SECRET=<paste a long random string>
-AUTH_MODE=dev
-CLAUDE_MOCK=true
-CLAUDE_ACCESS_MODE=all
-ADMIN_EMAILS=laura.bennett@northwind.example
-```
+The starter asks no questions. It:
 
-Then:
+1. **Uses Docker.** It starts Docker if it's installed, or **installs it automatically** if it isn't: Docker Desktop on Mac and Windows, Docker Engine on Linux. The computer may ask for an admin password once.
+2. **Falls back if Docker isn't possible.** If Docker can't be installed or started (no admin rights, blocked by IT, or Windows needs a restart first), it downloads a private copy of Node.js into `.runtime/`. Nothing is installed system-wide, so the app runs anyway.
+3. **Creates `.env` in demo mode** (sample company, made-up Claude answers), starts the app and opens the browser.
 
-```bash
-npm run seed      # loads the sample company: 13 people, 11 bids, 35 library files
-npm start         # http://localhost:3000
-```
+To use real Claude, open `.env`, set `ANTHROPIC_API_KEY=` to the company's key, and run the starter again. Demo answers switch off by themselves.
 
-Pick a person on the sign-in page. Laura Bennett is the admin. Manoj Pillai is a developer who sees only his own bid. `CLAUDE_MOCK=true` returns canned answers so you can click through without an API key.
+| Command | What it does |
+|---|---|
+| `./start.sh` / `start.cmd` | Start (or restart) the app |
+| `./start.sh stop` / `start.cmd stop` | Stop it |
+| `./start.sh reset` / `start.cmd reset` | Delete all data and start fresh |
+| `./start.sh --no-docker` / `start.cmd -NoDocker` | Skip Docker and use the private Node.js |
 
-To use real Claude, set `ANTHROPIC_API_KEY` and `CLAUDE_MOCK=false`.
+Note: Docker Desktop is free for personal use and small businesses. Larger companies (more than 250 employees or more than $10M in revenue) need a paid Docker subscription. If that's a problem, use `--no-docker`, or Docker Engine on a Linux server.
 
 ## Production setup
 
